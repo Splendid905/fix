@@ -552,7 +552,14 @@
   function applyPortalTheme() {
     var app = portalRoot && portalRoot.querySelector('.client-desk-app');
     if (app) app.dataset.theme = portalTheme;
+    var button = portalRoot && portalRoot.querySelector('[data-action="theme"]');
+    if (button) button.innerHTML = portalIcon(portalTheme === 'light' ? 'moon' : 'sun') + (portalTheme === 'light' ? 'Use dark appearance' : 'Use light appearance');
   }
+  window.addEventListener('fixerctrl:themechange', function (event) {
+    if (event.detail !== 'light' && event.detail !== 'dark') return;
+    portalTheme = event.detail;
+    applyPortalTheme();
+  });
 
   function renderShell(content, profile) {
     var name = profile ? (profile.display_name || profile.email || 'Client') : 'Secure access';
@@ -1930,7 +1937,7 @@
       } else if (action === 'theme') {
         portalTheme = portalTheme === 'light' ? 'dark' : 'light';
         applyPortalTheme();
-        target.innerHTML = portalIcon(portalTheme === 'light' ? 'moon' : 'sun') + (portalTheme === 'light' ? 'Use dark appearance' : 'Use light appearance');
+        window.dispatchEvent(new CustomEvent('fixerctrl:themechange', { detail: portalTheme }));
       } else if (action === 'step-review') {
         target.disabled = true;
         var feedbackField = portalRoot.querySelector('[data-review-feedback="' + target.dataset.step + '"]');
