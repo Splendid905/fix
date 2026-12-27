@@ -192,47 +192,50 @@
     if (profile.role === 'owner') return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
       { label: 'Projects', icon: 'projects', page: 'projects', mobilePrimary: true },
-      { label: 'Task Queue', icon: 'tasks', page: 'tasks' },
-      { label: 'Clients', icon: 'team', page: 'clients' },
-      { label: 'Team Management', icon: 'team', page: 'team' },
+      { label: 'Task Queue', icon: 'tasks', page: 'tasks', mobileGroup: 'Work', mobileDescription: 'Track tasks, owners, and deadlines.' },
+      { label: 'Clients', icon: 'team', page: 'clients', mobileGroup: 'People', mobileDescription: 'View client accounts and project access.' },
+      { label: 'Team Management', icon: 'team', page: 'team', mobileGroup: 'People', mobileDescription: 'Manage staff accounts and assignments.' },
       { label: 'Team Communication', icon: 'messages', page: 'communication', mobilePrimary: true },
-      { label: 'Announcements', icon: 'bell', page: 'announcements' },
-      { label: 'Calendar', icon: 'calendar', page: 'calendar' },
-      { label: 'Analytics & Reports', icon: 'finance', page: 'analytics' },
-      { label: 'Finance', icon: 'finance', page: 'finance' },
-      { label: 'Settings', icon: 'settings', page: 'settings' }
+      { label: 'Announcements', icon: 'bell', page: 'announcements', mobileGroup: 'People', mobileDescription: 'Publish updates for portal users.' },
+      { label: 'Calendar', icon: 'calendar', page: 'calendar', mobileGroup: 'Work', mobileDescription: 'See upcoming work and deadlines.' },
+      { label: 'Analytics & Reports', icon: 'finance', page: 'analytics', mobileGroup: 'Business', mobileDescription: 'Review pipeline and performance.' },
+      { label: 'Finance', icon: 'finance', page: 'finance', mobileGroup: 'Business', mobileDescription: 'Manage invoices and billing.' },
+      { label: 'Settings', icon: 'settings', page: 'settings', mobileGroup: 'Workspace', mobileDescription: 'Adjust workspace preferences.' }
     ];
     if (profile.role === 'freelancer') return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
       { label: 'My Tasks', icon: 'tasks', page: 'tasks', mobilePrimary: true },
-      { label: 'Performance', icon: 'finance', page: 'performance' },
-      { label: 'Documents', icon: 'files', page: 'documents' },
+      { label: 'Performance', icon: 'finance', page: 'performance', mobileGroup: 'My workspace', mobileDescription: 'Review progress and completed work.' },
+      { label: 'Documents', icon: 'files', page: 'documents', mobileGroup: 'My workspace', mobileDescription: 'Open files shared on assigned projects.' },
       { label: 'Team Communication', icon: 'messages', page: 'communication', mobilePrimary: true },
       { label: 'Calendar', icon: 'calendar', page: 'calendar', mobilePrimary: true },
-      { label: 'Profile', icon: 'team', page: 'profile' }
+      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'My workspace', mobileDescription: 'Review your account details.' }
     ];
     return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
       { label: 'Projects', icon: 'projects', page: 'projects', mobilePrimary: true },
-      { label: 'Documents', icon: 'files', page: 'documents' },
+      { label: 'Documents', icon: 'files', page: 'documents', mobileGroup: 'Your project', mobileDescription: 'Open shared files and deliverables.' },
       { label: 'Messages', icon: 'messages', page: 'messages', mobilePrimary: true },
-      { label: 'Invoices & Payments', icon: 'billing', page: 'billing' },
-      { label: 'Support', icon: 'support', href: '#/contact' }
+      { label: 'Invoices & Payments', icon: 'billing', page: 'billing', mobileGroup: 'Your project', mobileDescription: 'Review quotes, invoices, and payment status.' },
+      { label: 'Support', icon: 'support', href: '#/contact', mobileGroup: 'Get help', mobileDescription: 'Contact FixerCtrl about your project.' }
     ];
   }
 
-  function renderPortalNavItem(item) {
+  function renderPortalNavItem(item, includeDescription) {
     var primaryClass = item.mobilePrimary ? ' is-mobile-primary' : '';
     if (item.disabled) return '<span class="client-desk-nav-link is-disabled' + primaryClass + '" aria-label="' + escapeHtml(item.label + ', available in a future update') + '" aria-disabled="true" title="Available in a future update">' + portalIcon(item.icon) + '<span>' + escapeHtml(item.label) + '<small>Available in a future update</small></span></span>';
     var attributes = item.href ? 'href="' + item.href + '"' : item.page
       ? 'href="#portal-' + escapeHtml(item.page) + '" data-portal-page="' + escapeHtml(item.page) + '"'
       : 'href="#' + escapeHtml(item.target) + '" data-portal-nav data-target="' + escapeHtml(item.target) + '"';
     var current = item.page === currentPortalPage ? ' aria-current="page"' : '';
-    return '<a class="client-desk-nav-link' + primaryClass + '" aria-label="' + escapeHtml(item.label) + '" title="' + escapeHtml(item.label) + '" ' + attributes + current + '>' + portalIcon(item.icon) + '<span>' + escapeHtml(item.label) + '</span></a>';
+    var description = includeDescription && item.mobileDescription
+      ? '<small class="client-desk-nav-description">' + escapeHtml(item.mobileDescription) + '</small>'
+      : '';
+    return '<a class="client-desk-nav-link' + primaryClass + '" aria-label="' + escapeHtml(item.label) + '" title="' + escapeHtml(item.label) + '" ' + attributes + current + '>' + portalIcon(item.icon) + '<span>' + escapeHtml(item.label) + '</span>' + description + '</a>';
   }
 
   function renderNavigationLinks(navigation) {
-    return navigation.map(renderPortalNavItem).join('');
+    return navigation.map(function (item) { return renderPortalNavItem(item); }).join('');
   }
 
   function renderTeamCommunication() {
@@ -365,8 +368,25 @@
   function renderMobileNavigation(navigation) {
     var primary = navigation.filter(function (item) { return item.mobilePrimary; });
     var secondary = navigation.filter(function (item) { return !item.mobilePrimary; });
-    return '<nav class="client-desk-mobile-nav" aria-label="Main portal navigation">' + primary.map(renderPortalNavItem).join('') +
-      (secondary.length ? '<details class="client-desk-mobile-more"><summary class="client-desk-nav-link">' + portalIcon('more') + '<span>More</span></summary><div class="client-desk-mobile-more-sheet"><header><h2>More sections</h2><button type="button" data-action="close-mobile-more">Close</button></header><nav class="client-desk-mobile-more-links" aria-label="More portal sections">' + renderNavigationLinks(secondary) + '</nav></div></details>' : '') + '</nav>';
+    var groups = [];
+    secondary.forEach(function (item) {
+      var label = item.mobileGroup || 'More';
+      var group = groups.find(function (entry) { return entry.label === label; });
+      if (!group) {
+        group = { label: label, items: [] };
+        groups.push(group);
+      }
+      group.items.push(item);
+    });
+    var currentSecondary = secondary.find(function (item) { return item.page === currentPortalPage; });
+    var moreLabel = currentSecondary ? 'More, current section: ' + currentSecondary.label : 'More sections';
+    var moreDescription = activeProfile.role === 'customer'
+      ? 'Project files, payments, and support.'
+      : 'Additional tools for your workspace.';
+    return '<nav class="client-desk-mobile-nav" aria-label="Main portal navigation">' + primary.map(function (item) { return renderPortalNavItem(item); }).join('') +
+      (secondary.length ? '<details class="client-desk-mobile-more"><summary class="client-desk-nav-link' + (currentSecondary ? ' is-active' : '') + '"' + (currentSecondary ? ' aria-current="page"' : '') + ' aria-label="' + escapeHtml(moreLabel) + '">' + portalIcon('more') + '<span>More</span></summary><button class="client-desk-mobile-more-backdrop" type="button" data-action="close-mobile-more" aria-label="Close more menu" aria-hidden="true" tabindex="-1"></button><div class="client-desk-mobile-more-sheet"><header><div><h2>More options</h2><p>' + escapeHtml(moreDescription) + '</p></div><button type="button" data-action="close-mobile-more">Close</button></header><nav class="client-desk-mobile-more-links" aria-label="More portal sections">' + groups.map(function (group) {
+        return '<section class="client-desk-mobile-more-group"><h3>' + escapeHtml(group.label) + '</h3>' + group.items.map(function (item) { return renderPortalNavItem(item, true); }).join('') + '</section>';
+      }).join('') + '</nav></div></details>' : '') + '</nav>';
   }
 
   function initials(profile) {
@@ -1785,7 +1805,7 @@
           : stages.length ? 'All project stages are complete.' : 'Project stages have not been added yet.';
         return '<p><strong>' + escapeHtml(project.title) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(stageMessage) + '</p>' +
           (latestProjectEvent ? '<p class="client-desk-footnote"><strong>Latest update:</strong> ' + escapeHtml(clientEventTitle(latestProjectEvent)) + ' / ' + escapeHtml(dateLabel(latestProjectEvent.created_at)) + '</p>' : '<p class="client-desk-footnote">Updates will appear here as work progresses.</p>') +
-          '<a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="deliverables">Open project tracker</a>';
+          '<div class="client-desk-client-shortcuts"><a class="btn ghost" href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="deliverables">Track project</a><a class="btn ghost" href="#portal-messages" data-portal-page="messages">View messages</a></div>';
       }).join('') : '<p class="client-desk-footnote">No active projects yet. Use New project request to get started.</p>') + '</section>'
       : '';
     var staffWidget = onDashboard && freelancer
