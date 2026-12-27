@@ -1,7 +1,7 @@
 # FixerCtrl website
 
-This repository contains the FixerCtrl public website, built as a static HTML page with its images in `assets/`. It also contains a Client Portal frontend and Supabase backend for private project tracking, stage/step progress, scheduled invoice emails, and hosted payments.
-The site defaults to dark mode and supports a saved light-mode preference. It uses X's blue accent and includes a pointer-reactive blue halftone ripple for mouse and touch input; it is disabled when reduced motion is preferred.
+This repository contains the FixerCtrl public website, built as a static HTML page with its images in `assets/`. It also contains a Client Portal frontend and Supabase backend for private project tracking, stage/step progress, staff-managed site announcements, scheduled invoice emails, and hosted payments.
+The site defaults to dark mode and supports a saved light-mode preference. First-time visitors can choose a theme in a skippable welcome panel that returns after five days using browser storage, not IP-based tracking. It uses X's blue accent and includes a pointer-reactive blue halftone ripple for mouse and touch input; it is disabled when reduced motion is preferred.
 
 ## Publish with GitHub Pages
 
@@ -9,6 +9,6 @@ The site defaults to dark mode and supports a saved light-mode preference. It us
 2. Push changes to the `main` branch, or run **Deploy site to GitHub Pages** from the Actions tab.
 3. After the workflow succeeds, visit the Pages URL shown in the deployment environment. For this repository, the default URL is `https://splendid905.github.io/fix/`.
 
-The workflow publishes `fixerctrl-site.html` as the site homepage (`index.html`) and includes the files in `assets/` plus the Client Portal frontend files. The public marketing site remains static. The Client Portal requires a configured Supabase project and deployed Edge Functions before customers can sign in or submit private requests; apply the ordered database migrations in [supabase/SETUP.md](supabase/SETUP.md) to enable its progress tracker. Payment and invoice email functions also require external providers and secrets.
+The workflow publishes `fixerctrl-site.html` as the site homepage (`index.html`) and includes the files in `assets/` plus the Client Portal frontend files. The public marketing site remains static, with published announcements loaded from Supabase. The Client Portal requires a configured Supabase project and deployed Edge Functions before customers can sign in or submit private requests; apply the ordered database migrations in [supabase/SETUP.md](supabase/SETUP.md) to enable its progress tracker and announcement publishing. Payment and invoice email functions also require external providers and secrets.
 
 See [CLIENT-DESK-PLAN.md](CLIENT-DESK-PLAN.md) for the feature intent and current prices, and [supabase/SETUP.md](supabase/SETUP.md) for backend, email, scheduled invoice, payment provider, and production security setup. Do not enable live customer payments until the production readiness checks in that guide pass.

@@ -6,6 +6,7 @@
   var activeProfile = null;
   var progressChannel = null;
   var progressRefreshTimer = null;
+  var announcementRefreshTimer = null;
   var currentPortalSection = 'Dashboard';
   var currentPortalPage = 'dashboard';
   var pendingProjectOpen = '';
@@ -23,6 +24,10 @@
   var relatedData = {};
   var notificationState = { read: [], archived: [], showEarlier: false, showAll: false };
   var notificationStorageKey = '';
+  var publicAnnouncementRows = [];
+  var publicAnnouncementDismissed = [];
+  var publicAnnouncementLoading = false;
+  var publicAnnouncementHasLoaded = false;
   var dashboardStorageKey = '';
   var dashboardPreferences = { order: [], hidden: [] };
   var categories = [
@@ -122,6 +127,12 @@
     return Number.isNaN(date.getTime()) ? 'Not scheduled' : new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' }).format(date);
   }
 
+  function dateTimeLabel(value) {
+    if (!value) return 'Not scheduled';
+    var date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'Not scheduled' : new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
   function setStatus(message, isError, target) {
     var status = target && target.querySelector('[data-portal-status]') || portalRoot && portalRoot.querySelector('[data-portal-status]');
     if (!status) return;
@@ -162,6 +173,7 @@
       { label: 'Clients', icon: 'team', page: 'clients' },
       { label: 'Team Management', icon: 'team', page: 'team' },
       { label: 'Team Communication', icon: 'messages', page: 'communication', mobilePrimary: true },
+      { label: 'Announcements', icon: 'bell', page: 'announcements' },
       { label: 'Calendar', icon: 'calendar', page: 'calendar' },
       { label: 'Analytics & Reports', icon: 'finance', page: 'analytics' },
       { label: 'Finance', icon: 'finance', page: 'finance' },
@@ -278,6 +290,7 @@
       clients: 'Clients',
       team: 'Team Management',
       communication: 'Team Communication',
+      announcements: 'Announcements',
       calendar: 'Calendar',
       finance: 'Finance',
       analytics: 'Analytics & Reports',
@@ -293,7 +306,7 @@
 
   function portalPageAllowed(page, role) {
     var allowed = {
-      owner: ['dashboard', 'projects', 'clients', 'team', 'communication', 'calendar', 'analytics', 'finance', 'settings'],
+      owner: ['dashboard', 'projects', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
       customer: ['dashboard', 'projects', 'documents', 'messages', 'billing', 'profile']
     };
@@ -349,6 +362,21 @@
         description: mention.message_preview,
         created_at: mention.created_at,
         read_at: mention.read_at
+      });
+    });
+    (relatedData.announcements || []).forEach(function (announcement) {
+      if (!announcement.is_published
+        || ['portal', 'both'].indexOf(announcement.audience) === -1
+        || new Date(announcement.published_at).getTime() > Date.now()
+        || (announcement.expires_at && new Date(announcement.expires_at).getTime() <= Date.now())) return;
+      events.push({
+        id: 'announcement:' + announcement.id,
+        event_kind: 'announcement',
+        title: announcement.title,
+        description: announcement.body,
+        href: announcement.href,
+        link_label: announcement.link_label,
+        created_at: announcement.published_at
       });
     });
     return events.sort(function (left, right) {
@@ -505,7 +533,9 @@
       return '<li class="client-desk-notification-group">' + title + '</li>' + items.map(function (event) {
         var project = projectCache.find(function (item) { return item.id === event.project_id; });
         var eventId = notificationId(event);
-        var link = event.event_kind === 'team_mention'
+        var link = event.event_kind === 'announcement'
+          ? '<a href="' + escapeHtml(event.href) + '"' + (event.href.indexOf('https://') === 0 ? ' target="_blank" rel="noopener noreferrer"' : '') + '><strong>' + escapeHtml(event.title) + '</strong><span>' + escapeHtml(event.description || '') + '</span><small>' + escapeHtml(event.link_label || 'View update') + ' / ' + escapeHtml(dateLabel(event.created_at)) + '</small></a>'
+          : event.event_kind === 'team_mention'
           ? '<a href="#portal-communication" data-portal-page="communication" data-open-team-message="' + escapeHtml(event.message_id) + '" data-mention-id="' + escapeHtml(event.id) + '"><strong>' + escapeHtml(event.title) + '</strong><span>' + escapeHtml(event.description || 'Open the group conversation') + '</span><small>' + escapeHtml(dateLabel(event.created_at)) + '</small></a>'
           : '<a href="#portal-' + (activeProfile.role === 'freelancer' ? 'tasks' : 'projects') + '" data-portal-page="' + (activeProfile.role === 'freelancer' ? 'tasks' : 'projects') + '" data-open-project="' + escapeHtml(event.project_id) + '" data-open-section="deliverables"><strong>' + escapeHtml(activeProfile.role === 'customer' ? clientEventTitle(event) : event.title) + '</strong><span>' + escapeHtml(project ? project.title : 'Project update') + (activeProfile.role === 'customer' || !event.description ? '' : ' / ' + escapeHtml(event.description)) + '</span><small>' + escapeHtml(dateLabel(event.created_at)) + '</small></a>';
         return '<li class="client-desk-notification-item' + (notificationIsRead(event) ? '' : ' is-unread') + '">' + link + (!notificationState.showEarlier ? '<button type="button" data-action="dismiss-notification" data-notification="' + escapeHtml(eventId) + '" aria-label="Dismiss update">×</button>' : '') + '</li>';
@@ -525,6 +555,30 @@
   function renderNotifications(profile) {
     if (!profile) return '';
     return '<div class="client-desk-popover-wrap">' + renderNotificationPanel() + '</div>';
+  }
+
+  async function queryPortalAnnouncements() {
+    var query = client.from('site_announcements').select('id,title,body,link_label,href,audience,published_at,expires_at,is_published,created_at,updated_at').order('published_at', { ascending: false });
+    if (activeProfile.role !== 'owner') {
+      var now = new Date().toISOString();
+      query = query.eq('is_published', true)
+        .in('audience', ['portal', 'both'])
+        .lte('published_at', now)
+        .or('expires_at.is.null,expires_at.gt.' + now);
+    }
+    var result = await query;
+    if (result.error) throw result.error;
+    return result.data || [];
+  }
+
+  async function refreshPortalAnnouncements() {
+    if (!activeProfile || !client) return;
+    try {
+      relatedData.announcements = await queryPortalAnnouncements();
+      refreshNotificationPanel();
+    } catch (error) {
+      setStatus(error.message || 'Announcements could not be refreshed. Retry from the portal.', true);
+    }
   }
 
   function recentActivityCount() {
@@ -566,7 +620,7 @@
     var role = profile ? (profile.role === 'owner' ? 'Owner' : profile.role === 'freelancer' ? 'Staff' : profile.role === 'deleted' ? 'Access removal in progress' : 'Client') : '';
     var portalTitle = !profile || profile.role === 'customer' || profile.role === 'deleted' ? 'Client Portal' : profile.role === 'freelancer' ? 'Staff Portal' : 'Management Portal';
     var portalDescription = profile && profile.role === 'owner'
-      ? 'Manage client projects, team assignments, and payment settings.'
+      ? 'Manage projects, team assignments, and site announcements.'
       : profile && profile.role === 'freelancer'
         ? 'Review assigned work, project updates, and shared documents.'
         : 'Follow project progress, review deliverables, and manage agreed payments.';
@@ -1110,6 +1164,36 @@
     return '<section class="client-desk-card" id="clientDeskManagementSettings" data-portal-section="settings"><h3>Automatic Request Assignment</h3><p>When enabled, client requests that remain unassigned for 24 hours are checked hourly and assigned to a staff member with the fewest open tasks. Ties go to the person assigned least recently. The system assigns the first project step and records the assignment in the activity log. Assignment stays manual by default.</p><form class="client-desk-message-form" data-action="automatic-assignment"><label class="client-desk-checkline"><input type="checkbox" name="enabled" ' + (enabled ? 'checked' : '') + '><span>Enable the 24-hour fair assignment fallback</span></label><p class="client-desk-footnote">' + (enabled ? 'Automatic assignment is enabled.' : 'Automatic assignment is disabled. Supabase scheduled jobs must be available before enabling it.') + '</p><button class="btn ghost" type="submit">Save Assignment Setting</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></section>';
   }
 
+  function localDateTimeInput(value) {
+    var date = value ? new Date(value) : new Date();
+    if (Number.isNaN(date.getTime())) return '';
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+  }
+
+  function announcementStatus(announcement) {
+    if (!announcement.is_published) return 'Draft';
+    if (new Date(announcement.published_at).getTime() > Date.now()) return 'Scheduled';
+    if (announcement.expires_at && new Date(announcement.expires_at).getTime() <= Date.now()) return 'Expired';
+    return 'Published';
+  }
+
+  function renderAnnouncementManager() {
+    if (activeProfile.role !== 'owner') return '';
+    var now = localDateTimeInput();
+    var announcements = (relatedData.announcements || []).slice().sort(function (left, right) {
+      return new Date(right.published_at) - new Date(left.published_at);
+    });
+    var announcementRows = announcements.length
+      ? announcements.map(function (announcement) {
+        var href = escapeHtml(announcement.href);
+        var external = announcement.href.indexOf('https://') === 0;
+        return '<article class="client-desk-card client-desk-announcement-item"><div class="client-desk-announcement-heading"><h3>' + escapeHtml(announcement.title) + '</h3><span class="client-desk-status" data-status="' + announcementStatus(announcement).toLowerCase() + '">' + announcementStatus(announcement) + '</span></div><p>' + escapeHtml(announcement.body) + '</p><p class="client-desk-footnote">' + escapeHtml(announcement.audience === 'both' ? 'Public site and portal' : announcement.audience === 'public' ? 'Public site' : 'Signed-in portal') + ' / Starts ' + escapeHtml(dateTimeLabel(announcement.published_at)) + (announcement.expires_at ? ' / Ends ' + escapeHtml(dateTimeLabel(announcement.expires_at)) : ' / No end date') + '</p><a href="' + href + '"' + (external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>Preview destination: ' + escapeHtml(announcement.link_label) + '</a><div class="client-desk-announcement-actions"><button class="btn ghost" type="button" data-action="edit-announcement" data-announcement="' + escapeHtml(announcement.id) + '">Edit</button><button class="btn ghost" type="button" data-action="toggle-announcement" data-announcement="' + escapeHtml(announcement.id) + '">' + (announcement.is_published ? 'Pause' : 'Publish') + '</button></div></article>';
+      }).join('')
+      : '<p class="client-desk-empty">No announcements yet. Publish one to welcome visitors or share an update.</p>';
+    return '<section class="client-desk-announcements" aria-labelledby="announcements-heading"><div class="client-desk-section-head"><h2 id="announcements-heading">Site Announcements</h2></div><p class="client-desk-footnote">Publish a one-way update or promotion. Visitors see one bubble at a time and can dismiss each announcement; replies stay in the portal or contact channels. Schedule times use your device timezone.</p><details class="client-desk-announcement-editor"><summary>Create or edit an announcement</summary><form class="client-desk-message-form" data-action="announcement"><input type="hidden" name="id"><div class="field"><label class="client-desk-label" for="announcementTitle">Title</label><input id="announcementTitle" name="title" type="text" maxlength="120" required></div><div class="field"><label class="client-desk-label" for="announcementBody">Message</label><textarea id="announcementBody" name="body" maxlength="500" required></textarea></div><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="announcementLinkLabel">Link label</label><input id="announcementLinkLabel" name="link_label" type="text" maxlength="60" required></div><div class="field"><label class="client-desk-label" for="announcementHref">Destination</label><input id="announcementHref" name="href" type="text" maxlength="500" placeholder="#/podcast or https://example.com" required></div><div class="field"><label class="client-desk-label" for="announcementAudience">Show to</label><select id="announcementAudience" name="audience"><option value="both">Public site and portal</option><option value="public">Public site only</option><option value="portal">Signed-in portal only</option></select></div><div class="field"><label class="client-desk-label" for="announcementPublishAt">Publish at</label><input id="announcementPublishAt" name="published_at" type="datetime-local" value="' + now + '" required></div><div class="field"><label class="client-desk-label" for="announcementExpiresAt">Expire at (optional)</label><input id="announcementExpiresAt" name="expires_at" type="datetime-local"></div></div><label class="client-desk-checkline"><input type="checkbox" name="is_published" checked><span>Publish (or schedule) this announcement</span></label><div class="client-desk-announcement-actions"><button class="btn" type="submit">Save announcement</button><button class="btn ghost" type="button" data-action="clear-announcement-form">Start a new announcement</button></div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details><div class="client-desk-announcement-list">' + announcementRows + '</div></section>';
+  }
+
   function renderQuoteBuilder(project) {
     return '<details><summary>Prepare Quote and Payment Schedule</summary><form class="client-desk-message-form" data-action="quote" data-project="' + escapeHtml(project.id) + '"><div class="field"><label class="client-desk-label">Scope</label><textarea name="scope" required maxlength="5000"></textarea></div><div class="field"><label class="client-desk-label">Deliverables</label><textarea name="deliverables" required maxlength="3000"></textarea></div><div class="field"><label class="client-desk-label">Exclusions and third-party costs</label><textarea name="exclusions" maxlength="3000"></textarea></div><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label">Quote total (ZAR)</label><input name="total" type="number" min="0.01" step="0.01" required></div><div class="field"><label class="client-desk-label">Quote valid until</label><input name="valid_until" type="date" required></div></div><h4>Payment milestones</h4><div data-milestone-list><div class="client-desk-field-grid" data-milestone-row><div class="field"><label class="client-desk-label">Milestone name</label><input name="milestone_description" required maxlength="240" placeholder="For example: Project deposit"></div><div class="field"><label class="client-desk-label">Amount (ZAR)</label><input name="milestone_amount" type="number" min="0.01" step="0.01" required></div><div class="field"><label class="client-desk-label">Payment due</label><input name="milestone_due" type="date" required></div><div class="field"><label class="client-desk-label">Schedule invoice email</label><input name="milestone_send" type="datetime-local" required></div><button class="btn ghost" type="button" data-action="remove-milestone" aria-label="Remove payment milestone">Remove</button></div></div><button class="btn ghost" type="button" data-action="add-milestone">Add payment milestone</button><label class="client-desk-checkline"><input name="confirm" type="checkbox" required><span>Confirm that the scope, total, dates, and payment milestones are clear and add up to the quoted total.</span></label><button class="btn" type="submit">Send quote for client approval</button></form></details>';
   }
@@ -1133,17 +1217,21 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'project_steps' }, queueProgressRefresh)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'project_events' }, queueProgressRefresh)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages' }, queueProgressRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_announcements' }, queueProgressRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_payment_disputes' }, queueProgressRefresh)
       .subscribe(function (status) {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           setStatus('Live updates are temporarily unavailable. Use Refresh to check for project changes.', true);
         }
       });
+    announcementRefreshTimer = window.setInterval(refreshPortalAnnouncements, 120000);
   }
 
   function unsubscribeProgressUpdates() {
     window.clearTimeout(progressRefreshTimer);
     progressRefreshTimer = null;
+    window.clearInterval(announcementRefreshTimer);
+    announcementRefreshTimer = null;
     if (client && progressChannel) client.removeChannel(progressChannel);
     progressChannel = null;
   }
@@ -1162,7 +1250,8 @@
     if (projectResult.error) throw projectResult.error;
     projectCache = projectResult.data || [];
     var ids = projectCache.map(function (project) { return project.id; });
-    relatedData = { checklist: [], messages: [], teamMessages: [], teamAttachments: [], teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [], profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [], automaticAssignmentEnabled: false };
+    relatedData = { checklist: [], messages: [], teamMessages: [], teamAttachments: [], teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [], profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [], announcements: [], automaticAssignmentEnabled: false };
+    relatedData.announcements = await queryPortalAnnouncements();
     if (ids.length) {
       var queries = await Promise.all([
         client.from('project_checklist').select('*').in('project_id', ids).order('position'),
@@ -1443,6 +1532,7 @@
     else if (currentPortalPage === 'communication') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Staff workspace</p><h2>Team Communication</h2><p class="client-desk-footnote">Coordinate work in the group channel or continue a private conversation with a colleague.</p></div></div>' + renderTeamCommunication();
     else if (currentPortalPage === 'calendar') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Delivery schedule</p><h2>Calendar</h2><p class="client-desk-footnote">Due dates from scheduled project steps, in one place.</p></div></div>' + renderCalendar();
     else if (currentPortalPage === 'team' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">People and access</p><h2>Team Management</h2><p class="client-desk-footnote">Manage staff portal access and assign people to project teams.</p></div></div>' + renderFreelancerAccounts() + '<p><a href="#portal-communication" data-portal-page="communication">Open Team Communication</a></p>';
+    else if (currentPortalPage === 'announcements' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Public updates</p><h2>Announcements</h2><p class="client-desk-footnote">Welcome visitors, share releases, or schedule a useful update.</p></div></div>' + renderAnnouncementManager();
     else if (currentPortalPage === 'clients' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Client relationships</p><h2>Clients</h2><p class="client-desk-footnote">Find a client and open their project workspace.</p></div></div>' + ((relatedData.profiles || []).filter(function (profile) { return profile.role === 'customer'; }).map(function (profile) {
       var projects = projectCache.filter(function (project) { return project.customer_id === profile.id; });
       return '<article class="client-desk-card"><h3>' + escapeHtml(profile.display_name || profile.email) + '</h3><p class="client-desk-footnote">' + escapeHtml(profile.email) + ' / ' + projects.length + ' projects</p>' + projects.map(function (project) { return '<a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '">' + escapeHtml(project.title) + '</a>'; }).join('<br>') + '</article>';
@@ -1687,6 +1777,59 @@
     setStatus(enabled ? 'The 24-hour fair assignment fallback is enabled.' : 'Automatic assignment is disabled. New work will remain under manual control.', false);
   }
 
+  async function submitAnnouncement(form) {
+    if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+    var data = new FormData(form);
+    var title = String(data.get('title') || '').trim();
+    var body = String(data.get('body') || '').trim();
+    var linkLabel = String(data.get('link_label') || '').trim();
+    var href = String(data.get('href') || '').trim();
+    var audience = String(data.get('audience') || '');
+    var publishedAt = new Date(String(data.get('published_at') || ''));
+    var expiresInput = String(data.get('expires_at') || '');
+    var expiresAt = expiresInput ? new Date(expiresInput) : null;
+    if (title.length < 2 || title.length > 120 || body.length < 1 || body.length > 500 || linkLabel.length < 2 || linkLabel.length > 60) {
+      throw new Error('Check the announcement title, message, and link label lengths.');
+    }
+    if (Number.isNaN(publishedAt.getTime()) || (expiresAt && Number.isNaN(expiresAt.getTime()))) {
+      throw new Error('Choose valid publication and expiration dates.');
+    }
+    if (expiresAt && expiresAt <= publishedAt) throw new Error('The expiration time must be later than the publication time.');
+    if (['public', 'portal', 'both'].indexOf(audience) === -1) throw new Error('Choose where this announcement should appear.');
+    var internalHref = href.indexOf('#/') === 0;
+    if (!internalHref) {
+      var destination;
+      try { destination = new URL(href); } catch (_error) { throw new Error('Use a site route such as #/podcast or a valid HTTPS link.'); }
+      if (destination.protocol !== 'https:' || destination.username || destination.password) {
+        throw new Error('External announcement links must use HTTPS and cannot include login details.');
+      }
+      href = destination.href;
+    }
+    var announcementId = String(data.get('id') || '');
+    var payload = {
+      title: title,
+      body: body,
+      link_label: linkLabel,
+      href: href,
+      audience: audience,
+      published_at: publishedAt.toISOString(),
+      expires_at: expiresAt ? expiresAt.toISOString() : null,
+      is_published: data.has('is_published'),
+      updated_by: activeProfile.id,
+      updated_at: new Date().toISOString()
+    };
+    var result;
+    if (announcementId) {
+      result = await client.from('site_announcements').update(payload).eq('id', announcementId);
+    } else {
+      payload.created_by = activeProfile.id;
+      result = await client.from('site_announcements').insert(payload);
+    }
+    if (result.error) throw result.error;
+    await loadWorkspace();
+    setStatus(!payload.is_published ? 'Announcement saved as a draft.' : publishedAt > new Date() ? 'Announcement scheduled.' : 'Announcement published.', false);
+  }
+
   async function submitFile(form) {
     var data = new FormData(form);
     var file = data.get('file');
@@ -1754,7 +1897,47 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'insert-mention') {
+      if (action === 'edit-announcement') {
+        if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+        var announcement = (relatedData.announcements || []).find(function (item) { return item.id === target.dataset.announcement; });
+        var announcementForm = portalRoot.querySelector('form[data-action="announcement"]');
+        if (!announcement || !announcementForm) throw new Error('This announcement is no longer available. Refresh and try again.');
+        announcementForm.elements.namedItem('id').value = announcement.id;
+        announcementForm.elements.namedItem('title').value = announcement.title;
+        announcementForm.elements.namedItem('body').value = announcement.body;
+        announcementForm.elements.namedItem('link_label').value = announcement.link_label;
+        announcementForm.elements.namedItem('href').value = announcement.href;
+        announcementForm.elements.namedItem('audience').value = announcement.audience;
+        announcementForm.elements.namedItem('published_at').value = localDateTimeInput(announcement.published_at);
+        announcementForm.elements.namedItem('expires_at').value = localDateTimeInput(announcement.expires_at);
+        announcementForm.elements.namedItem('is_published').checked = announcement.is_published;
+        var announcementEditor = announcementForm.closest('details');
+        if (announcementEditor) announcementEditor.open = true;
+        announcementForm.querySelector('[type="submit"]').textContent = 'Save changes';
+        announcementForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        announcementForm.elements.namedItem('title').focus();
+      } else if (action === 'clear-announcement-form') {
+        var clearAnnouncementForm = target.closest('form[data-action="announcement"]');
+        if (!clearAnnouncementForm || activeProfile.role !== 'owner') throw new Error('Management access is required.');
+        clearAnnouncementForm.reset();
+        clearAnnouncementForm.elements.namedItem('id').value = '';
+        clearAnnouncementForm.elements.namedItem('published_at').value = localDateTimeInput();
+        clearAnnouncementForm.querySelector('[type="submit"]').textContent = 'Save announcement';
+        clearAnnouncementForm.elements.namedItem('title').focus();
+      } else if (action === 'toggle-announcement') {
+        if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+        var selectedAnnouncement = (relatedData.announcements || []).find(function (item) { return item.id === target.dataset.announcement; });
+        if (!selectedAnnouncement) throw new Error('This announcement is no longer available. Refresh and try again.');
+        target.disabled = true;
+        var announcementUpdate = await client.from('site_announcements').update({
+          is_published: !selectedAnnouncement.is_published,
+          updated_by: activeProfile.id,
+          updated_at: new Date().toISOString()
+        }).eq('id', selectedAnnouncement.id);
+        if (announcementUpdate.error) throw announcementUpdate.error;
+        await loadWorkspace();
+        setStatus(selectedAnnouncement.is_published ? 'Announcement paused.' : 'Announcement published or scheduled.', false);
+      } else if (action === 'insert-mention') {
         var mentionForm = target.closest('form[data-action="team-message"]');
         var mentionSelect = mentionForm && mentionForm.querySelector('[data-mention-select]');
         var mention = mentionSelect && (relatedData.teamDirectory || []).find(function (entry) { return entry.id === mentionSelect.value; });
@@ -2240,6 +2423,7 @@
       else if (action === 'freelancer-role') await submitFreelancerRole(form);
       else if (action === 'team') await submitProjectTeam(form);
       else if (action === 'team-message') await submitTeamMessage(form);
+      else if (action === 'announcement') await submitAnnouncement(form);
       else if (action === 'payment-dispute') await submitPaymentDispute(form);
       else if (action === 'payment-dispute-review') await reviewPaymentDispute(form);
       else if (action === 'automatic-assignment') await submitAutomaticAssignment(form);
@@ -2370,6 +2554,273 @@
     });
   };
 
+  function publicAnnouncementIsActive(announcement) {
+    var now = Date.now();
+    var publishedAt = new Date(announcement.published_at).getTime();
+    var expiresAt = announcement.expires_at ? new Date(announcement.expires_at).getTime() : null;
+    return announcement.is_published
+      && (announcement.audience === 'public' || announcement.audience === 'both')
+      && Number.isFinite(publishedAt)
+      && publishedAt <= now
+      && (expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > now));
+  }
+
+  function onClientPortalRoute() {
+    return /^#\/client-desk(?:[/?]|$)/.test(window.location.hash);
+  }
+
+  function dismissPublicAnnouncement(announcementId) {
+    if (publicAnnouncementDismissed.indexOf(announcementId) === -1) {
+      publicAnnouncementDismissed.push(announcementId);
+      try {
+        localStorage.setItem('fixerctrl.site-announcements.dismissed.v1', JSON.stringify(publicAnnouncementDismissed.slice(-1000)));
+      } catch (error) {
+        console.error('This announcement dismissal could not be saved in browser storage.', error);
+      }
+    }
+    var bubble = document.getElementById('siteAnnouncementBubble');
+    if (bubble && bubble.dataset.announcementId === announcementId) bubble.remove();
+    window.setTimeout(showPublicAnnouncement, 500);
+  }
+
+  function showPublicAnnouncement() {
+    var existing = document.getElementById('siteAnnouncementBubble');
+    if (onClientPortalRoute() || document.visibilityState === 'hidden') {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) {
+      var current = publicAnnouncementRows.find(function (row) { return row.id === existing.dataset.announcementId; });
+      if (current && publicAnnouncementIsActive(current) && publicAnnouncementDismissed.indexOf(current.id) === -1) return;
+      existing.remove();
+    }
+    var announcement = publicAnnouncementRows.find(function (row) {
+      return publicAnnouncementIsActive(row) && publicAnnouncementDismissed.indexOf(row.id) === -1;
+    });
+    if (!announcement) return;
+
+    var destination;
+    var external = false;
+    try {
+      if (typeof announcement.href !== 'string') throw new Error('Announcement destinations must be a site route or HTTPS link.');
+      if (announcement.href.indexOf('#/') === 0) destination = announcement.href;
+      else {
+        var parsedDestination = new URL(announcement.href);
+        if (parsedDestination.protocol !== 'https:' || parsedDestination.username || parsedDestination.password) {
+          throw new Error('Announcement destinations must use an internal route or HTTPS.');
+        }
+        destination = parsedDestination.href;
+        external = true;
+      }
+    } catch (error) {
+      console.error('An announcement has an invalid destination and was not shown.', error);
+      return;
+    }
+
+    var bubble = document.createElement('aside');
+    bubble.id = 'siteAnnouncementBubble';
+    bubble.className = 'site-announcement-bubble';
+    bubble.dataset.announcementId = announcement.id;
+    bubble.setAttribute('role', 'status');
+    bubble.setAttribute('aria-live', 'polite');
+    bubble.setAttribute('aria-atomic', 'true');
+    var copy = document.createElement('div');
+    copy.className = 'site-announcement-copy';
+    var kicker = document.createElement('p');
+    kicker.className = 'site-announcement-kicker';
+    kicker.textContent = 'FixerCtrl update';
+    var title = document.createElement('h2');
+    title.textContent = announcement.title;
+    var body = document.createElement('p');
+    body.className = 'site-announcement-body';
+    body.textContent = announcement.body;
+    var link = document.createElement('a');
+    link.className = 'site-announcement-link';
+    link.href = destination;
+    link.textContent = announcement.link_label;
+    if (external) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    link.addEventListener('click', function () { dismissPublicAnnouncement(announcement.id); });
+    copy.appendChild(kicker);
+    copy.appendChild(title);
+    copy.appendChild(body);
+    copy.appendChild(link);
+    var close = document.createElement('button');
+    close.className = 'site-announcement-dismiss';
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Dismiss this announcement');
+    close.textContent = '×';
+    close.addEventListener('click', function () { dismissPublicAnnouncement(announcement.id); });
+    bubble.appendChild(copy);
+    bubble.appendChild(close);
+    document.body.appendChild(bubble);
+  }
+
+  async function refreshPublicAnnouncements() {
+    var config = window.FIXERCTRL_PORTAL_CONFIG || {};
+    if (!config.supabaseUrl || !config.supabaseAnonKey || onClientPortalRoute() || publicAnnouncementLoading) return;
+    publicAnnouncementLoading = true;
+    try {
+      var now = new Date().toISOString();
+      var query = new URLSearchParams({
+        select: 'id,title,body,link_label,href,audience,published_at,expires_at,is_published',
+        audience: 'in.(public,both)',
+        is_published: 'eq.true',
+        published_at: 'lte.' + now,
+        or: '(expires_at.is.null,expires_at.gt.' + now + ')',
+        order: 'published_at.asc,created_at.asc'
+      });
+      var endpoint = config.supabaseUrl.replace(/\/+$/, '') + '/rest/v1/site_announcements?' + query.toString();
+      var response = await fetch(endpoint, {
+        cache: 'no-store',
+        headers: {
+          apikey: config.supabaseAnonKey,
+          Authorization: 'Bearer ' + config.supabaseAnonKey,
+          Accept: 'application/json'
+        }
+      });
+      if (!response.ok) throw new Error('Announcement request failed with HTTP ' + response.status + '.');
+      var announcements = await response.json();
+      if (!Array.isArray(announcements)) throw new Error('The announcement service returned an invalid response.');
+      publicAnnouncementRows = announcements;
+      publicAnnouncementHasLoaded = true;
+      showPublicAnnouncement();
+    } catch (error) {
+      console.error('Site announcements could not be refreshed.', error);
+    } finally {
+      publicAnnouncementLoading = false;
+    }
+  }
+
+  function initializePublicAnnouncements() {
+    var config = window.FIXERCTRL_PORTAL_CONFIG || {};
+    if (!config.supabaseUrl || !config.supabaseAnonKey) {
+      console.error('Site announcements could not start because the portal backend configuration is missing.');
+      return;
+    }
+    try {
+      var storedDismissals = JSON.parse(localStorage.getItem('fixerctrl.site-announcements.dismissed.v1') || '[]');
+      if (Array.isArray(storedDismissals)) {
+        publicAnnouncementDismissed = storedDismissals.filter(function (id) { return typeof id === 'string'; }).slice(-1000);
+      }
+    } catch (error) {
+      console.error('Saved announcement dismissals could not be read.', error);
+    }
+    window.addEventListener('hashchange', function () {
+      if (onClientPortalRoute()) showPublicAnnouncement();
+      else if (!publicAnnouncementHasLoaded) refreshPublicAnnouncements();
+      else showPublicAnnouncement();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && !onClientPortalRoute()) refreshPublicAnnouncements();
+    });
+    window.setInterval(function () {
+      if (!document.hidden && !onClientPortalRoute()) refreshPublicAnnouncements();
+    }, 120000);
+    if (!onClientPortalRoute()) refreshPublicAnnouncements();
+  }
+
+  function initializeSiteWelcome() {
+    var cooldownKey = 'fixerctrl.welcome.last-dismissed.v1';
+    var cooldown = 5 * 24 * 60 * 60 * 1000;
+    var dialog = document.createElement('dialog');
+    dialog.className = 'site-welcome-dialog';
+    dialog.setAttribute('aria-labelledby', 'siteWelcomeTitle');
+    dialog.setAttribute('aria-describedby', 'siteWelcomeDescription');
+    dialog.innerHTML =
+      '<div class="site-welcome-frame">' +
+        '<div class="site-welcome-topline"><span>FIXERCTRL / ARRIVAL 001</span><button class="site-welcome-close" type="button" data-welcome-close aria-label="Close welcome">×</button></div>' +
+        '<div class="site-welcome-content">' +
+          '<p class="site-welcome-kicker">A practical place to start</p>' +
+          '<h2 id="siteWelcomeTitle">Welcome to FixerCtrl</h2>' +
+          '<p id="siteWelcomeDescription" class="site-welcome-description">Friendly IT support, web solutions, and practical security for individuals and small businesses.</p>' +
+          '<p class="site-welcome-prompt"><span aria-hidden="true">01</span> Choose your screen mode</p>' +
+          '<div class="site-welcome-themes" role="group" aria-label="Choose a site theme">' +
+            '<button class="site-welcome-theme" type="button" data-welcome-theme="dark" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-dark" aria-hidden="true"></span><span><strong>Dark mode</strong><small>Low light, high contrast</small></span></button>' +
+            '<button class="site-welcome-theme" type="button" data-welcome-theme="light" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-light" aria-hidden="true"></span><span><strong>Light mode</strong><small>Warm, easy-to-read tones</small></span></button>' +
+          '</div>' +
+          '<div class="site-welcome-actions"><button class="btn" type="button" data-welcome-close>Start exploring</button><a class="btn ghost" href="#/terms" data-welcome-close-link>Privacy briefing</a></div>' +
+          '<p class="site-welcome-footnote">No sign-in required. Change your theme any time from the site header.</p>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(dialog);
+
+    function getStorageValue() {
+      try {
+        return window.localStorage.getItem(cooldownKey);
+      } catch (error) {
+        console.warn('Welcome preference could not be read from local storage.', error);
+        try {
+          return window.sessionStorage.getItem(cooldownKey);
+        } catch (sessionError) {
+          console.warn('Welcome preference could not be read from session storage.', sessionError);
+          return null;
+        }
+      }
+    }
+
+    function recordDismissal() {
+      var timestamp = String(Date.now());
+      try {
+        window.localStorage.setItem(cooldownKey, timestamp);
+      } catch (error) {
+        console.warn('Welcome preference could not be saved to local storage.', error);
+        try {
+          window.sessionStorage.setItem(cooldownKey, timestamp);
+        } catch (sessionError) {
+          console.error('Welcome preference could not be saved in this browser.', sessionError);
+        }
+      }
+    }
+
+    function closeWelcome() {
+      recordDismissal();
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+      else dialog.removeAttribute('open');
+    }
+
+    function syncThemeChoices() {
+      var currentTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      dialog.querySelectorAll('[data-welcome-theme]').forEach(function (button) {
+        button.setAttribute('aria-pressed', String(button.dataset.welcomeTheme === currentTheme));
+      });
+    }
+
+    function showWelcomeIfDue() {
+      if (onClientPortalRoute() || dialog.open) return;
+      var lastDismissed = Number(getStorageValue());
+      if (Number.isFinite(lastDismissed) && lastDismissed > 0 && Date.now() - lastDismissed < cooldown) return;
+      syncThemeChoices();
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+
+    dialog.querySelectorAll('[data-welcome-theme]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        window.dispatchEvent(new CustomEvent('fixerctrl:themechange', { detail: button.dataset.welcomeTheme }));
+        syncThemeChoices();
+      });
+    });
+    dialog.querySelectorAll('[data-welcome-close]').forEach(function (button) {
+      button.addEventListener('click', closeWelcome);
+    });
+    dialog.querySelector('[data-welcome-close-link]').addEventListener('click', closeWelcome);
+    dialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      closeWelcome();
+    });
+    window.addEventListener('fixerctrl:themechange', syncThemeChoices);
+    window.addEventListener('hashchange', function () {
+      if (dialog.open) closeWelcome();
+      else if (!onClientPortalRoute() && !dialog.open) showWelcomeIfDue();
+    });
+    window.setTimeout(showWelcomeIfDue, 250);
+  }
+
+  initializeSiteWelcome();
+  initializePublicAnnouncements();
   document.addEventListener('click', handleAction);
   document.addEventListener('click', handlePortalPageNavigation);
   document.addEventListener('click', handlePortalNavigation);
