@@ -6,7 +6,7 @@
 <title>FixerCtrl | IT Support, Web &amp; Security</title>
 <meta name="description" content="Practical IT support, web development and security-focused help for individuals and small businesses in South Africa.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-54otLSFO20/3xHcguIhqc0zXAD32RdfbPDo03Ss7cqg=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-m0bZqzHxAMZk8yvko0rgHzyPclI+dsU+2NY+mtwOxlA=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Permanent+Marker&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
@@ -261,9 +261,10 @@
     .facts > div { grid-template-columns: 1fr; gap: .1rem; }
     .facts { text-align: left; }
     .episode-card::before { left: 0; right: 0; }
-    .bar { position: relative; justify-content: center; }
-    .brand img { max-width: min(55vw, 20rem); }
-    .tools { position: absolute; top: 50%; right: var(--gutter); transform: translateY(-50%); }
+    .bar { position: relative; justify-content: space-between; }
+    .brand { min-width: 0; margin-right: auto; }
+    .brand img { height: 2.5rem; max-width: min(42vw, 16rem); }
+    .tools { position: static; transform: none; }
     form { text-align: left; }
     form .btn { display: flex; margin-inline: auto; }
     .wrap > :not(.hero), .page-head, .article-head, .prose, .faq-list, .roadmap { margin-inline: auto; }
@@ -285,6 +286,7 @@
     .quick-find h2 { text-align: center; }
     .quick-find-link { text-align: center; }
     .block[aria-labelledby="approach-h"] .feature-card { justify-items: center; text-align: center; }
+    .block[aria-labelledby="approach-h"] .feature-icon { justify-self: center; }
     .block[aria-labelledby="approach-h"] .feature-card h3,
     .block[aria-labelledby="approach-h"] .feature-card p { text-align: center; }
     .feature-card .tag { justify-self: center; }
@@ -334,12 +336,13 @@
   .page-banner {
     position: relative;
     display: block;
+    height: clamp(17rem, 38vh, 24rem);
     margin: clamp(1.5rem, 3vw, 2.5rem) 0 2rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
-    min-height: 15rem;
+    min-height: 0;
   }
   .page-banner-art {
     position: absolute;
@@ -399,27 +402,29 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 15rem;
+    height: 100%;
+    min-height: 0;
     padding: clamp(1.5rem, 4vw, 3rem);
-    background: linear-gradient(90deg, rgba(10,10,10,0.22) 0%, rgba(10,10,10,0.12) 38%, rgba(10,10,10,0.06) 100%);
+    background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.52) 48%, rgba(10,10,10,.1) 100%);
   }
   .page-banner-copy .lead { margin: 0; max-width: 40rem; }
   .page-banner-copy h1 { margin: 0 0 .55rem; }
   .page-banner-copy .section-label { margin-bottom: .7rem; }
   @media (min-width: 761px) {
-    .hero.page-banner { height: clamp(17rem, 38vh, 24rem); min-height: 0; }
     .hero.page-banner .hero-copy {
       height: 100%;
       min-height: 0;
       padding: clamp(1.5rem, 3vw, 2.5rem);
-      background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.52) 48%, rgba(10,10,10,.1) 100%);
     }
     .hero.page-banner .hero-copy h1 { font-size: clamp(2rem, 3.2vw, 3rem); }
   }
-  @media (max-width: 720px) {
-    .page-banner, .page-banner-copy { min-height: 12rem; }
-  }
   @media (max-width: 760px) {
+    .page-banner { height: auto; min-height: 12rem; }
+    .page-banner-copy {
+      height: auto;
+      min-height: 12rem;
+      background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.62) 100%);
+    }
     .hero.page-banner .hero-copy { padding-bottom: 4.5rem; }
   }
   .now { margin: 0; }
@@ -441,14 +446,24 @@
   .quick-find { padding: clamp(1.75rem, 3vw, 2.5rem) 0; border-bottom: 1px solid var(--line); }
   .quick-find h2 { margin-bottom: 1rem; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); }
   .quick-find-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
-  .quick-find-link { display: grid; align-content: start; gap: .35rem; min-height: 8.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--fg); text-decoration: none; transition: border-color .18s ease, transform .18s ease, background .18s ease; }
+  .quick-find-link { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-content: start; align-items: start; column-gap: .75rem; row-gap: .35rem; min-height: 8.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--fg); text-decoration: none; transition: border-color .18s ease, transform .18s ease, background .18s ease; }
   .quick-find-link:hover { border-color: var(--accent); background: var(--surface-strong); transform: translateY(-2px); text-decoration: none; }
-  .quick-find-link span { color: var(--accent); font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  .quick-find-icon { grid-column: 1; grid-row: 1 / 4; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--accent); }
+  .quick-find-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .quick-find-link > span:not(.quick-find-icon) { grid-column: 2; color: var(--accent); font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
   .quick-find-link strong { font-size: 1rem; line-height: 1.3; }
+  .quick-find-link strong, .quick-find-link small { grid-column: 2; }
   .quick-find-link small { color: var(--muted); font-size: .85rem; line-height: 1.45; }
   @media (max-width: 760px) { .quick-find-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 540px) {
+    .quick-find-link { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; justify-items: center; text-align: center; }
+    .quick-find-icon { grid-column: 1; grid-row: 1; }
+    .quick-find-link > span:not(.quick-find-icon) { grid-column: 1; grid-row: 2; }
+    .quick-find-link strong { grid-column: 1; grid-row: 3; }
+    .quick-find-link small { grid-column: 1; grid-row: 4; }
+  }
   .feature-card { display: grid; gap: .7rem; padding: 1.15rem; border: 1px solid var(--line); border-radius: var(--radius); background: #111; box-shadow: 3px 3px 0 rgba(242,242,242,0.08); transition: border-color .18s ease; }
-  .feature-icon { position: relative; isolation: isolate; display: grid; place-items: center; justify-self: center; width: 4rem; height: 4rem; margin-bottom: .15rem; border: 0; background: transparent; color: var(--accent); }
+  .feature-icon { position: relative; isolation: isolate; display: grid; place-items: center; justify-self: start; width: 4rem; height: 4rem; margin-bottom: .15rem; border: 0; background: transparent; color: var(--accent); }
   .feature-icon::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: 9rem; height: 8rem; transform: translate(-50%, -38%); background: radial-gradient(ellipse at center 32%, rgba(210, 210, 210, .2), rgba(210, 210, 210, .08) 38%, transparent 72%); pointer-events: none; }
   .feature-icon svg { width: 3.25rem; height: 3.25rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
   .feature-card h3 { margin: 0; font-size: 1.15rem; }
@@ -681,7 +696,6 @@
     --muted: #D0CCC4;
     --link: #79B8FF;
     --focus: #79B8FF;
-    background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.52) 48%, rgba(10,10,10,.1) 100%);
     color: #F2F2F2;
   }
   html[data-theme="light"] .page-banner-copy h1 { text-shadow: 3px 3px 0 rgba(242,242,242,.12); }
@@ -811,23 +825,6 @@
   @media (max-width: 680px) {
     .footer-main { grid-template-columns: 1fr 1fr; gap: 2rem 1.5rem; padding-block: 2.5rem; }
     .footer-brand { grid-column: 1 / -1; }
-  }
-  @media (min-width: 761px) {
-    html[data-theme="light"] .page-banner { height: clamp(17rem, 38vh, 24rem); min-height: 0; }
-    html[data-theme="light"] .page-banner-copy {
-      height: 100%;
-      min-height: 0;
-      padding: clamp(1.5rem, 3vw, 2.5rem);
-    }
-  }
-  @media (max-width: 720px) {
-    html[data-theme="light"] .page-banner,
-    html[data-theme="light"] .page-banner-copy { min-height: 15rem; }
-  }
-  @media (max-width: 760px) {
-    html[data-theme="light"] .page-banner-copy {
-      background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.62) 100%);
-    }
   }
   @media (max-width: 420px) {
     .footer-main { grid-template-columns: 1fr; }
@@ -1553,17 +1550,17 @@
           '<div class="hero-copy page-banner-copy">' +
             '<h1>Practical IT support. Secure web solutions.</h1>' +
             '<p class="lead">Friendly IT support, web solutions, and practical security for individuals and small businesses.</p>' +
-            '<div class="actions"><a class="btn" href="#/projects">View projects</a><a class="btn ghost" href="#/freelancer">Freelance services</a></div>' +
+            '<div class="actions"><a class="btn" href="#/freelancer">Browse services</a><a class="btn ghost" href="#/projects">View projects</a></div>' +
           '</div>' +
         '</section>' +
 
         '<section class="quick-find" aria-labelledby="quick-find-title">' +
           '<h2 id="quick-find-title">What are you looking for?</h2>' +
           '<nav class="quick-find-grid" aria-label="Popular destinations">' +
-            '<a class="quick-find-link" href="#/freelancer"><span>IT &amp; Web support</span><strong>Get practical help</strong><small>Troubleshooting, security setup, and website work.</small></a>' +
-            '<a class="quick-find-link" href="#/projects"><span>Projects</span><strong>Explore selected work</strong><small>See apps, collaborations, and technical projects.</small></a>' +
-            '<a class="quick-find-link" href="#/blog"><span>Blog</span><strong>Explore practical guides</strong><small>Browse useful notes on networking, Linux, and security.</small></a>' +
-            '<a class="quick-find-link" href="#/podcast"><span>Podcast</span><strong>Listen and explore</strong><small>Find conversations and recent episodes.</small></a>' +
+            '<a class="quick-find-link" href="#/freelancer"><span class="quick-find-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-5-8 2 2 4-4"/></svg></span><span>IT &amp; Web support</span><strong>Get practical help</strong><small>Troubleshooting, security setup, and website work.</small></a>' +
+            '<a class="quick-find-link" href="#/projects"><span class="quick-find-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span><span>Projects</span><strong>Explore selected work</strong><small>See apps, collaborations, and technical projects.</small></a>' +
+            '<a class="quick-find-link" href="#/blog"><span class="quick-find-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H20M9 7h7m-7 4h7"/></svg></span><span>Blog</span><strong>Explore practical guides</strong><small>Browse useful notes on networking, Linux, and security.</small></a>' +
+            '<a class="quick-find-link" href="#/podcast"><span class="quick-find-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M19 19a7 7 0 0 1-7 4h-1"/></svg></span><span>Podcast</span><strong>Listen and explore</strong><small>Find conversations and recent episodes.</small></a>' +
           '</nav>' +
         '</section>' +
 
@@ -1749,6 +1746,7 @@
       title: 'IT & Web Support',
       html:
         pageBanner('IT support / Web / Security', 'IT &amp; Web Support', 'Practical troubleshooting, security setup, and web solutions for individuals and small businesses.') +
+        '<div class="actions service-entry-actions"><a class="btn" href="#/client-desk">Start a service request</a><a class="btn ghost" href="#/contact">Ask an agent</a></div>' +
         '<section class="service-overview" aria-label="IT and web services">' +
           '<div class="media-grid">' +
             '<article class="feature-card"><span class="tag">01 / IT support</span><h3>Everyday troubleshooting</h3><p>Diagnosis and practical help for common device, software, account, and connectivity issues. Clear options for individuals and small teams.</p><p class="status">Quoted to scope</p></article>' +
