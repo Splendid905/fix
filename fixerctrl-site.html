@@ -6,7 +6,7 @@
 <title>FixerCtrl | IT Support, Web &amp; Security</title>
 <meta name="description" content="Practical IT support, web development and security-focused help for individuals and small businesses in South Africa.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-vYktk/i9f7fIGhJgtkM1E95y6IhslbXcsu4q4XRQFns=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-BiAafhWQZu6Kxu5j23lZNPWHU5mMUWDcXAM11oGWBuQ=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Permanent+Marker&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
@@ -197,7 +197,7 @@
   .hero-figure { position: absolute; inset: 0; min-height: 0; padding: 0; overflow: hidden; }
   .hero-banner-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; filter: saturate(1.1) contrast(1.15) brightness(0.9); opacity: 0; transition: opacity .55s ease; }
   .hero-banner-art.is-active { opacity: 1; }
-  .hero-carousel-controls { position: absolute; z-index: 4; left: var(--gutter); bottom: 1.25rem; display: flex; align-items: center; gap: .45rem; padding: .35rem; border: 1px solid rgba(242, 242, 242, .24); background: rgba(10, 10, 10, .8); }
+  .hero-carousel-controls { position: absolute; z-index: 4; right: var(--gutter); bottom: 1rem; display: flex; align-items: center; gap: .45rem; padding: .35rem; border: 1px solid rgba(242, 242, 242, .24); background: rgba(10, 10, 10, .8); }
   .hero-carousel-btn, .hero-carousel-dot { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid transparent; background: transparent; color: var(--fg); cursor: pointer; }
   .hero-carousel-btn:hover, .hero-carousel-dot:hover, .hero-carousel-dot[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
   .hero-carousel-btn svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -208,7 +208,6 @@
     z-index: 3;
     animation: hero-copy-arrive .65s .12s ease-out both;
   }
-  .hero-copy .social-icon { color: #F2F2F2; }
   .eyebrow { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .7rem; margin: 0 0 1rem; border: 1px solid rgba(29, 155, 240, 0.48); background: rgba(29, 155, 240, 0.06); border-radius: 2px; color: var(--accent); font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
   .eyebrow::before { content: ""; width: .48rem; height: .48rem; background: var(--accent); }
   .lead { font-size: 1.18rem; color: var(--muted); max-width: 36rem; }
@@ -216,11 +215,8 @@
   .social-icon { width: 3.25rem; height: 3.25rem; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 2px; background: rgba(10, 10, 10, 0.55); color: var(--fg); text-decoration: none; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
   .social-icon svg { width: 1.4rem; height: 1.4rem; fill: currentColor; }
   .social-icon:hover { border-color: var(--accent); background: rgba(29, 155, 240, 0.12); color: var(--accent); transform: translateY(-2px); text-decoration: none; }
-  .hero-quote { margin: 1.5rem 0 0; color: var(--fg); font-size: .95rem; font-weight: 700; }
-  .hero-quote p { margin: 0; }
-  .hero-quote cite { display: inline; margin-left: .35rem; color: var(--accent); font-size: .8rem; font-style: normal; }
   @media (max-width: 760px) {
-    .hero-carousel-controls { left: .75rem; bottom: .75rem; }
+    .hero-carousel-controls { right: auto; left: .75rem; bottom: .75rem; }
   }
   @media (max-width: 540px) {
     .hero-carousel-controls { gap: .1rem; padding: .2rem; }
@@ -232,7 +228,6 @@
     .hero-copy { text-align: center; }
     .page-banner-copy .lead { margin-inline: auto; }
     .hero-copy .actions, .social-strip { justify-content: center; }
-    .hero-quote { text-align: center; }
     .facts > div { grid-template-columns: 1fr; gap: .1rem; }
     .facts { text-align: left; }
     .episode-card::before { left: 0; right: 0; }
@@ -381,7 +376,16 @@
   .page-banner-copy .lead { margin: 0; max-width: 40rem; }
   .page-banner-copy h1 { margin: 0 0 .55rem; }
   .page-banner-copy .section-label { margin-bottom: .7rem; }
-  .hero.page-banner .hero-copy { padding-bottom: 5rem; }
+  @media (min-width: 761px) {
+    .hero.page-banner { height: clamp(17rem, 38vh, 24rem); min-height: 0; }
+    .hero.page-banner .hero-copy {
+      height: 100%;
+      min-height: 0;
+      padding: clamp(1.5rem, 3vw, 2.5rem);
+      background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.52) 48%, rgba(10,10,10,.1) 100%);
+    }
+    .hero.page-banner .hero-copy h1 { font-size: clamp(2rem, 3.2vw, 3rem); }
+  }
   @media (max-width: 720px) {
     .page-banner, .page-banner-copy { min-height: 12rem; }
   }
@@ -1311,10 +1315,8 @@
           fixerBannerArt() +
           '<div class="hero-copy page-banner-copy">' +
             '<h1>Practical IT support. Secure web solutions.</h1>' +
-            '<p class="lead">I help individuals and small businesses troubleshoot everyday technology issues, improve their websites, and strengthen day-to-day security—with clear communication and practical fixes.</p>' +
+            '<p class="lead">Friendly IT support, web solutions, and practical security for individuals and small businesses.</p>' +
             '<div class="actions"><a class="btn" href="#/projects">View projects</a><a class="btn ghost" href="#/freelancer">Freelance services</a></div>' +
-            socialIconLinks(false, 'Social media') +
-            '<blockquote class="hero-quote"><p>“Every Day Go Evolve” <cite>— EDGE</cite></p></blockquote>' +
           '</div>' +
         '</section>' +
 
