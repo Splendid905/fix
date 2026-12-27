@@ -37,6 +37,12 @@
   var taskQueueState = { query: '', status: 'open', assignee: 'all', due: 'all', sort: 'due', page: 1 };
   var teamDirectoryState = { query: '', role: 'all', page: 1 };
   var portalListPageSize = 20;
+  var studentCourseState = {
+    activeLesson: 0,
+    activeCategory: 'all',
+    quizAnswers: {},
+    quizSubmitted: false
+  };
   var categories = [
     ['web', 'Web development'],
     ['it_support', 'IT support'],
@@ -230,6 +236,14 @@
       { label: 'Calendar', icon: 'calendar', page: 'calendar', mobilePrimary: true },
       { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'My workspace', mobileDescription: 'Review your account details.' }
     ];
+    if (profile.role === 'student') return [
+      { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
+      { label: 'Learn', icon: 'projects', page: 'course', mobilePrimary: true },
+      { label: 'Practice', icon: 'tasks', page: 'practice', mobilePrimary: true },
+      { label: 'Resources', icon: 'files', page: 'resources', mobileGroup: 'Study tools', mobileDescription: 'Notes, labs, flashcards, and references.' },
+      { label: 'Progress', icon: 'finance', page: 'progress', mobileGroup: 'Study tools', mobileDescription: 'Track readiness and completed lessons.' },
+      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'Account', mobileDescription: 'Review your student account.' }
+    ];
     return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
       { label: 'Services', icon: 'services', page: 'services', mobilePrimary: true },
@@ -332,6 +346,10 @@
     var labels = {
       dashboard: 'Dashboard',
       projects: activeProfile.role === 'freelancer' ? 'My Tasks' : 'Projects',
+      course: 'Network+ Course',
+      practice: 'Practice Exams',
+      resources: 'Study Resources',
+      progress: 'Study Progress',
       services: 'Choose Services',
       tasks: activeProfile.role === 'owner' ? 'Task Queue' : 'My Tasks',
       clients: 'Clients',
@@ -355,7 +373,8 @@
     var allowed = {
       owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
-      customer: ['dashboard', 'services', 'projects', 'documents', 'messages', 'billing', 'profile']
+      customer: ['dashboard', 'services', 'projects', 'documents', 'messages', 'billing', 'profile'],
+      student: ['dashboard', 'course', 'practice', 'resources', 'progress', 'profile']
     };
     return Boolean(allowed[role] && allowed[role].indexOf(page) !== -1);
   }
@@ -717,13 +736,15 @@
 
   function renderShell(content, profile) {
     var name = profile ? (profile.display_name || profile.email || 'Client') : 'Secure access';
-    var role = profile ? (profile.role === 'owner' ? 'Owner' : profile.role === 'freelancer' ? 'Staff' : profile.role === 'deleted' ? 'Access removal in progress' : 'Client') : '';
-    var portalTitle = !profile || profile.role === 'customer' || profile.role === 'deleted' ? 'Client Portal' : profile.role === 'freelancer' ? 'Staff Portal' : 'Management Portal';
+    var role = profile ? (profile.role === 'owner' ? 'Owner' : profile.role === 'freelancer' ? 'Staff' : profile.role === 'student' ? 'Student' : profile.role === 'deleted' ? 'Access removal in progress' : 'Client') : '';
+    var portalTitle = !profile || profile.role === 'customer' || profile.role === 'deleted' ? 'Client Portal' : profile.role === 'freelancer' ? 'Staff Portal' : profile.role === 'student' ? 'Student Portal' : 'Management Portal';
     var portalDescription = profile && profile.role === 'owner'
       ? 'Manage projects, team assignments, and site announcements.'
       : profile && profile.role === 'freelancer'
         ? 'Review assigned work, project updates, and shared documents.'
-        : 'Follow project progress, review deliverables, and manage agreed payments.';
+        : profile && profile.role === 'student'
+          ? 'Learn, practice, track progress, and prepare for CompTIA Network+ N10-009.'
+          : 'Follow project progress, review deliverables, and manage agreed payments.';
     var navigation = portalNavigation(profile);
     var secureLabel = window.isSecureContext ? (profile ? 'Secure session' : 'Secure connection') : 'Connection not secure';
     var secureIndicator = '<span class="client-desk-security-indicator">' + portalIcon('lock') + '<span>' + secureLabel + '</span></span>';
@@ -780,18 +801,20 @@
   }
 
   function renderSignIn() {
-    renderShell('<div class="client-desk-form"><p class="client-desk-kicker">Secure Client Access</p><h2>Sign In</h2>' +
-      '<p>Sign in to review your projects, deliverables, and agreed payment details. New clients can create an account below.</p>' +
+    renderShell('<div class="client-desk-form"><p class="client-desk-kicker">Secure Portal Access</p><h2>Sign In</h2>' +
+      '<p>Choose the workspace you need. Your account type controls the tools and pages you can access.</p>' +
+      '<div class="client-desk-account-choice" role="group" aria-label="Choose account type"><button type="button" class="btn" data-action="choose-account-type" data-account-type="customer">I am a Client</button><button type="button" class="btn ghost" data-action="choose-account-type" data-account-type="student">I am a Student</button></div>' +
       '<form class="client-desk-message-form" data-action="signin"><div class="field"><label class="client-desk-label" for="portalEmail">Email address</label><input id="portalEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>' +
       '<div class="field"><label class="client-desk-label" for="portalPassword">Password</label><input id="portalPassword" name="password" type="password" autocomplete="current-password" required></div>' +
       '<button class="btn" type="submit">Sign in</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form>' +
-      '<details class="client-desk-card"><summary><strong>New Client? Create an Account</strong></summary><form class="client-desk-message-form" data-action="signup">' +
+      '<details class="client-desk-card"><summary><strong>New to the portal? Create an Account</strong></summary><form class="client-desk-message-form" data-action="signup">' +
       '<div class="field"><label class="client-desk-label" for="signupName">Your name</label><input id="signupName" name="name" type="text" autocomplete="name" maxlength="100" required></div>' +
       '<div class="field"><label class="client-desk-label" for="signupEmail">Email address</label><input id="signupEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>' +
       '<div class="field"><label class="client-desk-label" for="signupPassword">Create a password</label><input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>' +
-      '<button class="btn ghost" type="submit">Create client account</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details>' +
-      '<details class="client-desk-card"><summary><strong>Management Sign-In Assistance</strong></summary><p>Management accounts are created by the project owner. Public registration is for client accounts and cannot grant management access.</p><p class="client-desk-footnote">If you cannot sign in, contact the project owner to confirm your account and access level. For assistance, <a href="#/contact">contact FixerCtrl</a>.</p></details>' +
-      '<p class="client-desk-footnote">Project records and files are private to your account. For password or access assistance, <a href="#/contact">contact FixerCtrl</a>.</p></div>', null);
+      '<div class="field"><label class="client-desk-label" for="signupRole">Account type</label><select id="signupRole" name="portal_role"><option value="customer">Client</option><option value="student">Student</option></select></div>' +
+      '<button class="btn ghost" type="submit">Create account</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details>' +
+      '<details class="client-desk-card"><summary><strong>Management Sign-In Assistance</strong></summary><p>Management and staff accounts are created by the project owner. Public registration cannot grant management or staff access.</p><p class="client-desk-footnote">If you cannot sign in, <a href="#/contact">contact FixerCtrl</a>.</p></details>' +
+      '<p class="client-desk-footnote">Student access is free during launch. Project records and course progress remain private to your account.</p></div>', null);
   }
 
   function renderServiceStore() {
@@ -1637,6 +1660,21 @@
       renderPendingDeletion();
       return;
     }
+    if (activeProfile.role === 'student') {
+      projectCache = [];
+      relatedData = {
+        checklist: [], messages: [], messageReactions: [], teamMessages: [], teamAttachments: [],
+        teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [],
+        profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [],
+        announcements: [], automaticAssignmentEnabled: false
+      };
+      var courseResult = await client.from('courses').select('id,slug,title,subtitle,exam_code,access,is_published').eq('is_published', true).limit(20);
+      if (!courseResult.error) relatedData.courses = courseResult.data || [];
+      var requestedStudentPage = new URLSearchParams(window.location.search).get('portalPage');
+      currentPortalPage = portalPageAllowed(requestedStudentPage, 'student') ? requestedStudentPage : 'dashboard';
+      renderDashboard();
+      return;
+    }
     var requestedPage = new URLSearchParams(window.location.search).get('portalPage');
     currentPortalPage = portalPageAllowed(requestedPage, activeProfile.role) ? requestedPage : 'dashboard';
     var projectResult = await client.from('projects').select('*').order('updated_at', { ascending: false });
@@ -1921,6 +1959,114 @@
     return '<section class="client-desk-owner-progress"><div><h2>Moved Today</h2>' + movedMarkup + '</div><div><h2>Stalled</h2>' + stalledMarkup + '</div></section>';
   }
 
+  function networkModules() {
+    return [
+      ['Networking Fundamentals', 'OSI/TCP-IP models, protocols, and network roles', 'reading'],
+      ['Network Devices and Topologies', 'Routers, switches, firewalls, and physical/logical layouts', 'lab'],
+      ['Cabling and Infrastructure', 'Copper, fiber, connectors, and structured cabling', 'video'],
+      ['IP Addressing and Subnetting', 'IPv4, IPv6, CIDR, addressing, and subnet calculations', 'lab'],
+      ['Ports and Protocols', 'Common TCP/UDP ports, DNS, DHCP, SMTP, SSH, and HTTP', 'flashcards'],
+      ['Wireless Networking', 'Wi-Fi standards, security, access points, and roaming', 'lab'],
+      ['Network Security', 'Segmentation, authentication, encryption, and common attacks', 'reading'],
+      ['Operations and Monitoring', 'Logs, SNMP, syslog, baselines, backups, and alerting', 'lab'],
+      ['Troubleshooting Methodology', 'Identify, test, isolate, implement, verify, and document', 'lab'],
+      ['Cloud and Virtualization', 'Virtual networks, SDN, cloud connectivity, and containers', 'reading'],
+      ['Exam Readiness', 'Timed mock exams, weak-domain review, and exam strategy', 'quiz']
+    ];
+  }
+
+  function studentProgressKey() {
+    return 'fixerctrl.student-progress.' + (activeProfile ? activeProfile.id : 'guest');
+  }
+
+  function studentCompletedModules() {
+    try {
+      return JSON.parse(localStorage.getItem(studentProgressKey()) || '[]');
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveStudentCompletedModules(completed) {
+    localStorage.setItem(studentProgressKey(), JSON.stringify(completed));
+  }
+
+  function renderStudentDashboard() {
+    var completed = studentCompletedModules();
+    var percent = Math.round(completed.length / networkModules().length * 100);
+    var modules = networkModules();
+    var nextIndex = modules.findIndex(function (module, index) { return completed.indexOf(index) === -1; });
+    var next = nextIndex >= 0 ? modules[nextIndex] : modules[modules.length - 1];
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Free launch access</p><h2>CompTIA Network+ N10-009</h2><p class="client-desk-footnote">Exam preparation for networking fundamentals, infrastructure, operations, security, and troubleshooting.</p></div><a class="btn" href="#portal-course" data-portal-page="course">Continue course</a></div>' +
+      '<section class="client-desk-summary-strip" aria-label="Study summary"><article><span>Progress</span><strong>' + percent + '%</strong></article><article><span>Modules completed</span><strong>' + completed.length + '/' + modules.length + '</strong></article><article><span>Exam mode</span><strong>Free</strong></article></section>' +
+      '<section class="client-desk-card"><h3>Continue studying</h3><p><strong>' + escapeHtml(next[0]) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(next[1]) + '</p><a class="btn ghost" href="#portal-course" data-portal-page="course">Open learning area</a></section>' +
+      '<section class="client-desk-card"><h3>This week’s recommended plan</h3><ol><li>Complete IP addressing and subnetting practice</li><li>Review common ports and protocols</li><li>Take one timed 25-question practice exam</li><li>Revisit every incorrect answer and document the reason</li></ol></section>';
+  }
+
+  function renderStudentCourse() {
+    var modules = networkModules();
+    var completed = studentCompletedModules();
+    var cards = modules.map(function (module, index) {
+      var done = completed.indexOf(index) !== -1;
+      return '<article class="client-desk-card"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Module ' + (index + 1) + ' / ' + module[2] + '</p><h3>' + escapeHtml(module[0]) + '</h3><p>' + escapeHtml(module[1]) + '</p></div><strong>' + (done ? 'Completed' : 'Not started') + '</strong></div><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-module" data-module-index="' + index + '">' + (done ? 'Mark incomplete' : 'Mark complete') + '</button></article>';
+    }).join('');
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Complete modules in order or jump to the topic you need.</p></div></div><div class="client-desk-service-grid">' + cards + '</div>';
+  }
+
+  function renderPractice() {
+    var questions = [
+      ['Which device forwards traffic between VLANs at OSI Layer 3?', ['Switch', 'Router', 'Hub', 'Repeater'], 1],
+      ['Which protocol maps a domain name to an IP address?', ['DHCP', 'DNS', 'NTP', 'SNMP'], 1],
+      ['What is the default subnet mask for a /24 IPv4 network?', ['255.255.0.0', '255.255.255.0', '255.0.0.0', '255.255.255.128'], 1],
+      ['Which troubleshooting step comes after identifying the problem?', ['Test the theory', 'Establish a theory', 'Implement the solution', 'Document findings'], 1],
+      ['Which tool captures and analyzes network packets?', ['Wireshark', 'Traceroute', 'dig', 'ping'], 0]
+    ];
+    var questionMarkup = questions.map(function (question, index) {
+      var answer = studentCourseState.quizAnswers[index];
+      var options = question[1].map(function (option, optionIndex) {
+        var correct = studentCourseState.quizSubmitted && optionIndex === question[2];
+        var incorrect = studentCourseState.quizSubmitted && answer === optionIndex && optionIndex !== question[2];
+        return '<label class="client-desk-checkline' + (correct ? ' is-correct' : '') + (incorrect ? ' is-incorrect' : '') + '"><input type="radio" name="practice-' + index + '" value="' + optionIndex + '" ' + (answer === optionIndex ? 'checked' : '') + (studentCourseState.quizSubmitted ? ' disabled' : '') + '> ' + escapeHtml(option) + '</label>';
+      }).join('');
+      return '<article class="client-desk-card"><h3>' + (index + 1) + '. ' + escapeHtml(question[0]) + '</h3>' + options + '</article>';
+    }).join('');
+    var score = 0;
+    if (studentCourseState.quizSubmitted) {
+      questions.forEach(function (question, index) { if (studentCourseState.quizAnswers[index] === question[2]) score++; });
+    }
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Practice tools</p><h2>Knowledge Check</h2><p class="client-desk-footnote">A short N10-009 scenario set. Use the subnetting calculator and flashcards for more practice.</p></div></div>' +
+      '<form data-action="practice-quiz" class="client-desk-study-layout">' + questionMarkup + '<button class="btn" type="submit" ' + (studentCourseState.quizSubmitted ? 'disabled' : '') + '>Submit answers</button><p class="client-desk-form-status" data-portal-status aria-live="polite">' + (studentCourseState.quizSubmitted ? 'Score: ' + score + ' / ' + questions.length : '') + '</p></form>' +
+      '<section class="client-desk-card"><h3>Subnetting Calculator</h3><p class="client-desk-footnote">Enter a CIDR prefix and calculate the address range conceptually.</p><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="ipv4Address">IPv4 address</label><input id="ipv4Address" name="ipv4Address" type="text" placeholder="192.168.10.45"></div><div class="field"><label class="client-desk-label" for="cidrPrefix">Prefix length</label><input id="cidrPrefix" name="cidrPrefix" type="number" min="1" max="32" value="24"></div></div><button class="btn ghost" type="button" data-action="calculate-subnet">Calculate</button><p data-subnet-result class="client-desk-footnote" aria-live="polite"></p></section>';
+  }
+
+  function renderResources() {
+    var flashcards = [
+      ['DNS', 'Translates names to addresses'],
+      ['DHCP', 'Automatically provides network configuration'],
+      ['SSH', 'Encrypted remote administration'],
+      ['SNMP', 'Network device monitoring'],
+      ['OSI Layer 3', 'Network layer: routing and IP addressing'],
+      ['VLAN', 'Logically segments switch networks']
+    ];
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Quick reference</p><h2>Study Resources</h2><p class="client-desk-footnote">Practical notes for ports, protocols, troubleshooting, and subnetting.</p></div></div>' +
+      '<section class="client-desk-card"><h3>Common Ports</h3><div class="client-desk-resource-table"><strong>20/21 FTP</strong><strong>22 SSH/SFTP</strong><strong>25 SMTP</strong><strong>53 DNS</strong><strong>67/68 DHCP</strong><strong>80 HTTP</strong><strong>110 POP3</strong><strong>123 NTP</strong><strong>143 IMAP</strong><strong>443 HTTPS</strong><strong>445 SMB</strong><strong>3389 RDP</strong></div></section>' +
+      '<section class="client-desk-card"><h3>Troubleshooting Methodology</h3><ol><li>Identify the problem</li><li>Establish a theory</li><li>Test the theory</li><li>Establish a plan of action</li><li>Implement the solution or escalate</li><li>Verify functionality</li><li>Document findings</li></ol></section>' +
+      '<section class="client-desk-card"><h3>Flashcards</h3><div class="client-desk-service-grid">' + flashcards.map(function (card) {
+        return '<details class="client-desk-card"><summary><strong>' + escapeHtml(card[0]) + '</strong></summary><p>' + escapeHtml(card[1]) + '</p></details>';
+      }).join('') + '</div></section>';
+  }
+
+  function renderStudentProgress() {
+    var completed = studentCompletedModules();
+    var modules = networkModules();
+    var percent = Math.round(completed.length / modules.length * 100);
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Readiness dashboard</p><h2>Study Progress</h2><p class="client-desk-footnote">Track completed modules and identify areas to review.</p></div></div>' +
+      '<section class="client-desk-card"><h3>' + percent + '% course complete</h3><div class="client-desk-progress-track" aria-label="' + percent + ' percent complete"><span style="width:' + percent + '%"></span></div></section>' +
+      '<section class="client-desk-card"><h3>Domain checklist</h3>' + modules.map(function (module, index) {
+        return '<label class="client-desk-checkline"><input type="checkbox" data-action="toggle-module" data-module-index="' + index + '" ' + (completed.indexOf(index) !== -1 ? 'checked' : '') + '> ' + escapeHtml(module[0]) + '</label>';
+      }).join('') + '</section>';
+  }
+
   function renderDashboard() {
     var openProjectIds = Array.prototype.map.call(portalRoot.querySelectorAll('details[data-project-details][open]'), function (element) {
       return element.dataset.projectId;
@@ -1930,6 +2076,7 @@
     });
     var owner = activeProfile.role === 'owner';
     var freelancer = activeProfile.role === 'freelancer';
+    var student = activeProfile.role === 'student';
     var onDashboard = currentPortalPage === 'dashboard';
     var displayName = activeProfile.display_name || activeProfile.email || 'Client';
     var attention = onDashboard ? renderAttentionPanel() : '';
@@ -1983,6 +2130,12 @@
       ? '<div class="client-desk-page-heading' + (owner ? ' client-desk-project-page-heading' : '') + '"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Search and filter projects, then switch between the list and status board.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (owner ? renderProjectPipelineViewToggle() : '<a class="btn" href="#portal-services" data-portal-page="services">Browse services</a>') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + renderProjectPipelineFilters() + '<div id="clientDeskProjectResults">' + renderProjectPipelineResults() + '</div>'
       : currentPortalPage === 'tasks' && freelancer ? renderFreelancerTaskList() : '';
     var pageContent = dashboardContent;
+    if (student && currentPortalPage === 'dashboard') pageContent = renderStudentDashboard();
+    else if (student && currentPortalPage === 'course') pageContent = renderStudentCourse();
+    else if (student && currentPortalPage === 'practice') pageContent = renderPractice();
+    else if (student && currentPortalPage === 'resources') pageContent = renderResources();
+    else if (student && currentPortalPage === 'progress') pageContent = renderStudentProgress();
+    else if (student && currentPortalPage === 'profile') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Student account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.display_name || activeProfile.email) + ' / ' + escapeHtml(activeProfile.email) + '</p></div></div><section class="client-desk-card"><h3>Free Student Access</h3><p>Your CompTIA Network+ practice environment is free during the launch period.</p><p class="client-desk-footnote">Exam fees and official CompTIA vouchers are not included and must be purchased separately.</p></section>';
     if (currentPortalPage === 'tasks' && owner) pageContent = renderOwnerTaskQueue();
     else if (currentPortalPage === 'projects' || currentPortalPage === 'tasks') pageContent = projectPageContent;
     else if (currentPortalPage === 'services' && activeProfile.role === 'customer') pageContent = renderServiceStore();
@@ -2001,7 +2154,7 @@
     else if (currentPortalPage === 'documents') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Shared files</p><h2>Documents</h2><p class="client-desk-footnote">Files shared on your projects.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderFiles(project) + '</article>'; }).join('') || '<p class="client-desk-empty">No project documents are available yet.</p>';
     else if (currentPortalPage === 'messages' && !owner && !freelancer) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Project conversations</p><h2>Messages</h2><p class="client-desk-footnote">Messages are kept with the project they relate to.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderMessages(project) + '</article>'; }).join('') || '<p class="client-desk-empty">Project messages will appear here when available.</p>';
     else if (currentPortalPage === 'billing' && !owner && !freelancer) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Payment clarity</p><h2>Invoices &amp; Payments</h2><p class="client-desk-footnote">Review approved quotes, payment dates, and invoice status.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderQuotes(project) + renderInvoices(project) + '</article>'; }).join('') || '<p class="client-desk-empty">Quotes and invoices will appear here.</p>';
-    else if (currentPortalPage === 'profile') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.display_name || activeProfile.email) + ' / ' + escapeHtml(activeProfile.email) + '</p></div></div>' + renderDashboardCustomization() + roleGuidance + clientTools;
+    else if (currentPortalPage === 'profile' && !student) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.display_name || activeProfile.email) + ' / ' + escapeHtml(activeProfile.email) + '</p></div></div>' + renderDashboardCustomization() + roleGuidance + clientTools;
     var content = '<div id="clientDeskHome" class="client-desk-workspace"><div class="client-desk-main">' + pageContent + '</div></div>';
     renderShell(content, activeProfile);
     applyDashboardPreferences();
@@ -2406,7 +2559,48 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'project-view') {
+      if (action === 'choose-account-type') {
+        var roleSelect = portalRoot.querySelector('[name="portal_role"]');
+        var accountType = target.dataset.accountType;
+        if (roleSelect) roleSelect.value = accountType;
+        portalRoot.querySelectorAll('[data-action="choose-account-type"]').forEach(function (button) {
+          button.className = 'btn ' + (button.dataset.accountType === accountType ? '' : 'ghost');
+          button.setAttribute('aria-pressed', button.dataset.accountType === accountType ? 'true' : 'false');
+        });
+      } else if (action === 'toggle-module') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var moduleIndex = Number(target.dataset.moduleIndex);
+        var completed = studentCompletedModules();
+        var existing = completed.indexOf(moduleIndex);
+        if (existing === -1) completed.push(moduleIndex);
+        else completed.splice(existing, 1);
+        saveStudentCompletedModules(completed);
+        renderDashboard();
+      } else if (action === 'practice-quiz') {
+        studentCourseState.quizSubmitted = false;
+      } else if (action === 'calculate-subnet') {
+        var address = portalRoot.querySelector('#ipv4Address');
+        var prefix = portalRoot.querySelector('#cidrPrefix');
+        var result = portalRoot.querySelector('[data-subnet-result]');
+        if (!address || !prefix || !result) return;
+        var validIpv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(address.value.trim());
+        var cidr = Number(prefix.value);
+        if (!validIpv4 || cidr < 1 || cidr > 32) {
+          result.textContent = 'Enter a valid IPv4 address and prefix from 1 to 32.';
+          return;
+        }
+        var octets = address.value.trim().split('.').map(Number);
+        if (octets.some(function (octet) { return octet > 255; })) {
+          result.textContent = 'Each IPv4 octet must be between 0 and 255.';
+          return;
+        }
+        var mask = cidr === 0 ? 0 : (0xffffffff << (32 - cidr)) >>> 0;
+        var ip = (((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0);
+        var network = (ip & mask) >>> 0;
+        var broadcast = (network | (~mask >>> 0)) >>> 0;
+        function octetString(value) { return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255].join('.'); }
+        result.textContent = 'Network ' + octetString(network) + '/' + cidr + ' · Broadcast ' + octetString(broadcast) + ' · Usable hosts ' + (cidr >= 31 ? 0 : Math.pow(2, 32 - cidr) - 2);
+      } else if (action === 'project-view') {
         if (activeProfile.role !== 'owner' || !['list', 'board'].includes(target.dataset.view)) {
           throw new Error('This project view is unavailable.');
         }
@@ -3044,7 +3238,12 @@
         var signupResponse = await client.auth.signUp({
           email: String(signupData.get('email')).trim(),
           password: String(signupData.get('password')),
-          options: { data: { full_name: String(signupData.get('name')).trim() } }
+          options: {
+            data: {
+              full_name: String(signupData.get('name')).trim(),
+              portal_role: String(signupData.get('portal_role') || 'customer')
+            }
+          }
         });
         if (signupResponse.error) throw signupResponse.error;
         if (signupResponse.data.session) {
@@ -3054,6 +3253,16 @@
           form.reset();
           setStatus('Account request received. Check your email to confirm your address, then sign in.', false, form);
         }
+      } else if (action === 'practice-quiz') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var quizData = new FormData(form);
+        studentCourseState.quizAnswers = {};
+        for (var questionIndex = 0; questionIndex < 5; questionIndex++) {
+          var answer = quizData.get('practice-' + questionIndex);
+          if (answer !== null) studentCourseState.quizAnswers[questionIndex] = Number(answer);
+        }
+        studentCourseState.quizSubmitted = true;
+        renderDashboard();
       } else if (action === 'request') await submitRequest(form);
       else if (action === 'message') await submitMessage(form);
       else if (action === 'upload') await submitFile(form);
