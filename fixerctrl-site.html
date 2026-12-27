@@ -6,7 +6,7 @@
 <title>FixerCtrl | IT Support, Web &amp; Security</title>
 <meta name="description" content="Practical IT support, web development and security-focused help for individuals and small businesses in South Africa.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-I7Q5oOtFheVEBGeDQRaNvzG3hrRaC+EE+1Og1HHzXqk=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-54otLSFO20/3xHcguIhqc0zXAD32RdfbPDo03Ss7cqg=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Permanent+Marker&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
@@ -854,7 +854,7 @@
         <li><a href="#/podcast" data-nav="podcast">Podcast</a></li>
         <li><a href="#/about" data-nav="about">About</a></li>
         <li><a href="#/contact" data-nav="contact">Contact</a></li>
-        <li><a href="#/client-desk" data-nav="client-desk">Client Portal</a></li>
+        <li><a href="#/client-desk" data-nav="client-desk" aria-label="Sign in to the Client Portal">Sign in / Portal</a></li>
       </ul>
     </nav>
     <div class="tools">
@@ -1934,7 +1934,7 @@
         '<aside class="privacy-briefing" aria-label="Privacy briefing">' +
           '<div class="privacy-briefing-topline"><span class="privacy-briefing-label">Level 00 / Privacy briefing</span><span>Player choice: enabled</span></div>' +
           '<h2>Your preferences stay in your browser</h2>' +
-          '<p>Your theme, five-day welcome reminder, and dismissed announcement IDs use browser storage. FixerCtrl does not use your IP address to time the welcome reminder. The complete privacy notice and legal terms follow below.</p>' +
+          '<p>Your theme and dismissed announcement IDs use browser storage. The welcome panel appears on each public visit; dismissing it is remembered only for the current page visit. The complete privacy notice and legal terms follow below.</p>' +
         '</aside>' +
         '<aside class="legal-draft"><strong>Draft for review:</strong> This general information is not legal advice and may not cover every obligation that applies to your business or circumstances. Before accepting paid work, add the operator’s full legal name, legal form (if applicable), and physical business address, and have a South African legal professional review these terms. Consumer, tax, privacy, and disclosure obligations depend on the facts.</aside>' +
         '<article class="prose">' +
@@ -1960,7 +1960,7 @@
           '<p>The site loads fonts from Google Fonts. Your browser may send ordinary technical request information to Google when retrieving those fonts. Links to social networks and other external sites may also disclose information to those providers if you follow them. Their privacy notices and processing practices are separate from this site.</p>' +
           '<p>Likes, view counts, and comments on posts and podcast episodes are stored in your browser’s local storage and are only visible in that browser; they are not sent to FixerCtrl, X, or other platforms and are not site-wide analytics. You can clear them by clearing this site’s browser data. The site does not include an analytics script or a site-managed tracking cookie. The hosting provider may process technical request or security logs as part of serving the pages; check the host’s current privacy terms for details.</p>' +
           '<p>Published site announcements are loaded from the configured Supabase service. The browser stores the IDs of announcements you dismiss so each bubble appears only once per announcement in that browser; those dismissal IDs are not sent to FixerCtrl. This is a site preference, not an analytics profile.</p>' +
-          '<p>Your theme preference and the five-day welcome reminder are also stored in this browser. The reminder is based on the browser-stored dismissal time, not your IP address. You can clear these preferences by clearing this site’s browser data.</p>' +
+          '<p>Your theme preference is stored in this browser. The welcome panel is shown on each public visit, and its dismissal is remembered only while the page remains open. You can clear the theme preference by clearing this site’s browser data.</p>' +
           '<h3>Purpose, sharing, and retention</h3>' +
           '<p>If you email, your information is used to respond to your enquiry, prepare a quote, communicate about work you request, and keep records where reasonably necessary for the relationship or a legal obligation. It is not sold. Information may be handled by email, hosting, or other service providers needed to deliver the site or respond to you, or disclosed where the law requires it. Some providers may process information outside South Africa under their own terms.</p>' +
           '<p>Messages and project records are kept only for as long as reasonably needed for those purposes and applicable legal obligations, then securely deleted where practicable.</p>' +

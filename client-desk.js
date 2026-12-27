@@ -26,6 +26,7 @@
   var notificationStorageKey = '';
   var publicAnnouncementRows = [];
   var publicAnnouncementDismissed = [];
+  var publicAnnouncementClosed = [];
   var publicAnnouncementLoading = false;
   var publicAnnouncementHasLoaded = false;
   var dashboardStorageKey = '';
@@ -39,6 +40,21 @@
     ['it_support', 'IT support'],
     ['security', 'Security setup']
   ];
+  var serviceCart = [];
+  var serviceCatalog = [
+    { id: 'consultation', title: 'Consultation', group: 'Planning & support', category: 'it_support', price: 'Quote after discussion', description: 'Talk through your goals, constraints, and the best next step.' },
+    { id: 'it-support', title: 'IT support', group: 'Planning & support', category: 'it_support', price: 'Quoted to scope', description: 'Practical troubleshooting for devices, software, accounts, and connectivity.' },
+    { id: 'security-setup', title: 'Security setup', group: 'Planning & support', category: 'security', price: 'Quoted after review', description: 'Account protection, updates, backups, and safer configuration.' },
+    { id: 'landing-page', title: 'One-page landing website', group: 'Web & creative', category: 'web', price: 'R1,500–R3,000', description: 'A focused, responsive page for a service, campaign, or small business.' },
+    { id: 'multi-page-website', title: 'Small multi-page website', group: 'Web & creative', category: 'web', price: 'R3,500–R7,500', description: 'A small website of up to five pages; final scope is confirmed in your quote.' },
+    { id: 'website-updates', title: 'Website updates', group: 'Web & creative', category: 'web', price: 'R250 per hour', description: 'Content changes, fixes, and practical improvements to an existing website.' },
+    { id: 'video-editing', title: 'Video editing', group: 'Web & creative', category: 'web', price: 'Quote required', description: 'Editing, cleanup, and delivery scoped around your footage and goals.' },
+    { id: 'app-development', title: 'App development', group: 'Web & creative', category: 'web', price: 'Quote required', description: 'Plan and build a web app or a practical digital workflow.' },
+    { id: 'deployment-setup', title: 'Deployment or project setup', group: 'Web & creative', category: 'web', price: 'From R500', description: 'Basic setup and deployment; third-party fees are separate.' },
+    { id: 'feature-integration', title: 'Feature or integration', group: 'Web & creative', category: 'web', price: 'From R800; quoted after review', description: 'Add a scoped feature or connect an external service.' },
+    { id: 'special-hourly', title: 'Special or hourly work', group: 'Custom work', category: 'it_support', price: 'Hourly; rate confirmed in quote', description: 'For work that does not fit a listed service. Describe the need; hours and rate are agreed before work.' }
+  ];
+  var messageReactionEmojis = ['👍', '❤️', '😂', '🎉', '👀'];
   var statuses = [
     ['received', 'Request Received'],
     ['scoping', 'Scoping'],
@@ -168,6 +184,7 @@
       home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
       projects: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4V2m8 2V2M3 9h18"/>',
       messages: '<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 11h8m-8 4h5"/>',
+      services: '<path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>',
       files: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
       billing: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
       support: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.2 1.2-2.1 1.5-2.1 3m0 3h.01"/>',
@@ -213,6 +230,7 @@
     ];
     return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
+      { label: 'Services', icon: 'services', page: 'services', mobilePrimary: true },
       { label: 'Projects', icon: 'projects', page: 'projects', mobilePrimary: true },
       { label: 'Documents', icon: 'files', page: 'documents', mobileGroup: 'Your project', mobileDescription: 'Open shared files and deliverables.' },
       { label: 'Messages', icon: 'messages', page: 'messages', mobilePrimary: true },
@@ -312,6 +330,7 @@
     var labels = {
       dashboard: 'Dashboard',
       projects: activeProfile.role === 'freelancer' ? 'My Tasks' : 'Projects',
+      services: 'Choose Services',
       tasks: activeProfile.role === 'owner' ? 'Task Queue' : 'My Tasks',
       clients: 'Clients',
       team: 'Team Management',
@@ -334,7 +353,7 @@
     var allowed = {
       owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
-      customer: ['dashboard', 'projects', 'documents', 'messages', 'billing', 'profile']
+      customer: ['dashboard', 'services', 'projects', 'documents', 'messages', 'billing', 'profile']
     };
     return Boolean(allowed[role] && allowed[role].indexOf(page) !== -1);
   }
@@ -738,14 +757,31 @@
       '<p class="client-desk-footnote">Project records and files are private to your account. For password or access assistance, <a href="#/contact">contact FixerCtrl</a>.</p></div>', null);
   }
 
-  function buildRequestForm() {
-    return '<details class="client-desk-card" data-request-panel><summary><strong>New project request</strong><span class="client-desk-footnote">Tell us what you need</span></summary>' +
-      '<form class="client-desk-message-form" data-action="request"><div class="client-desk-field-grid">' +
-      '<div class="field"><label class="client-desk-label" for="requestTitle">Project title</label><input id="requestTitle" name="title" type="text" maxlength="120" required placeholder="e.g. Small business website"></div>' +
-      '<div class="field"><label class="client-desk-label" for="requestCategory">Service</label><select id="requestCategory" name="service" required>' + categories.map(function (item) { return '<option value="' + item[0] + '">' + item[1] + '</option>'; }).join('') + '</select></div></div>' +
-      '<div class="field"><label class="client-desk-label" for="requestDescription">Project Requirements</label><textarea id="requestDescription" name="description" maxlength="5000" required placeholder="Describe your objectives, preferred deadline, and any materials already available."></textarea></div>' +
-      '<div class="field"><label class="client-desk-label" for="requestDue">Preferred Deadline (Optional)</label><input id="requestDue" name="preferred_date" type="date"></div>' +
-      '<button class="btn" type="submit">Submit project request</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details>';
+  function renderServiceStore() {
+    var groups = [];
+    serviceCatalog.forEach(function (service) {
+      var group = groups.find(function (entry) { return entry.title === service.group; });
+      if (!group) {
+        group = { title: service.group, services: [] };
+        groups.push(group);
+      }
+      group.services.push(service);
+    });
+    var serviceGroups = groups.map(function (group) {
+      return '<section class="client-desk-service-group"><h3>' + escapeHtml(group.title) + '</h3><div class="client-desk-service-grid">' + group.services.map(function (service) {
+        var selected = serviceCart.indexOf(service.id) !== -1;
+        return '<article class="client-desk-service-card"><div class="client-desk-service-card-heading"><div><h4>' + escapeHtml(service.title) + '</h4><p>' + escapeHtml(service.description) + '</p></div><strong>' + escapeHtml(service.price) + '</strong></div><button class="btn ' + (selected ? 'ghost' : '') + '" type="button" data-action="toggle-service-cart" data-service-id="' + escapeHtml(service.id) + '" aria-pressed="' + selected + '">' + (selected ? 'Remove from cart' : 'Add to cart') + '</button></article>';
+      }).join('') + '</div></section>';
+    }).join('');
+    var cartItems = serviceCart.map(function (id) {
+      return serviceCatalog.find(function (service) { return service.id === id; });
+    }).filter(Boolean);
+    var cartMarkup = cartItems.length
+      ? '<ul class="client-desk-service-cart-list">' + cartItems.map(function (service) {
+        return '<li><span><strong>' + escapeHtml(service.title) + '</strong><small>' + escapeHtml(service.price) + '</small></span><button class="btn ghost" type="button" data-action="toggle-service-cart" data-service-id="' + escapeHtml(service.id) + '" aria-label="Remove ' + escapeHtml(service.title) + ' from cart">Remove</button></li>';
+      }).join('') + '</ul>'
+      : '<p class="client-desk-empty">Your cart is empty. Add a service to request a quote.</p>';
+    return '<div class="client-desk-service-store" data-service-store><div class="client-desk-page-heading"><div><p class="client-desk-kicker">Choose what you need</p><h2>Services</h2><p class="client-desk-footnote">Add one or more services. We’ll review the request and send a written quote before any payment is due.</p></div></div><div class="client-desk-service-layout"><div class="client-desk-service-catalog"><div class="client-desk-section-head"><h3>Browse services</h3><p class="client-desk-footnote">Starting prices are estimates; custom work is quoted before you commit.</p></div>' + serviceGroups + '</div><aside class="client-desk-service-cart" aria-labelledby="serviceCartHeading"><header><div><h3 id="serviceCartHeading">Your cart</h3><p class="client-desk-footnote">' + cartItems.length + (cartItems.length === 1 ? ' service selected' : ' services selected') + '</p></div></header>' + cartMarkup + '<p class="client-desk-service-payment-note">No payment or bank details are collected here. After you approve the written quote and deposit, payment can be made through hosted checkout when configured.</p><a class="btn ghost client-desk-service-agent" href="#/contact">Ask an agent before proceeding</a><form class="client-desk-message-form client-desk-service-request" data-action="request"><div class="field"><label class="client-desk-label" for="serviceRequestTitle">Request name</label><input id="serviceRequestTitle" name="title" type="text" maxlength="120" required value="Service request"></div><div class="field"><label class="client-desk-label" for="serviceRequestCategory">Main service area</label><select id="serviceRequestCategory" name="service" required>' + categories.map(function (item) { return '<option value="' + item[0] + '">' + escapeHtml(item[1]) + '</option>'; }).join('') + '</select></div><div class="field"><label class="client-desk-label" for="serviceRequestNotes">Anything else we should know? (Optional)</label><textarea id="serviceRequestNotes" name="description" maxlength="3500" placeholder="Include goals, preferred hours for special work, or any context that will help us prepare your quote."></textarea></div><div class="field"><label class="client-desk-label" for="serviceRequestDue">Preferred deadline (optional)</label><input id="serviceRequestDue" name="preferred_date" type="date"></div><button class="btn" type="submit"' + (cartItems.length ? '' : ' disabled') + '>Request a quote</button><p class="client-desk-footnote">Staff will confirm scope, rates, deposit, and timing in the portal. You can message an agent before accepting.</p><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></aside></div></div>';
   }
 
   function projectEvents(projectId) {
@@ -758,6 +794,22 @@
 
   function projectMessages(projectId) {
     return (relatedData.messages || []).filter(function (row) { return row.project_id === projectId; });
+  }
+
+  function renderMessageReactions(messageId) {
+    var reactions = (relatedData.messageReactions || []).filter(function (reaction) { return reaction.message_id === messageId; });
+    var usedEmojis = messageReactionEmojis.filter(function (emoji) {
+      return reactions.some(function (reaction) { return reaction.emoji === emoji; });
+    });
+    var reactionPills = usedEmojis.map(function (emoji) {
+      var matching = reactions.filter(function (reaction) { return reaction.emoji === emoji; });
+      var selected = matching.some(function (reaction) { return reaction.user_id === activeProfile.id; });
+      return '<button class="client-desk-chat-reaction' + (selected ? ' is-selected' : '') + '" type="button" data-action="toggle-message-reaction" data-message="' + escapeHtml(messageId) + '" data-emoji="' + escapeHtml(emoji) + '" aria-pressed="' + selected + '" aria-label="' + matching.length + ' reactions, react with ' + escapeHtml(emoji) + '"><span aria-hidden="true">' + escapeHtml(emoji) + '</span><span>' + matching.length + '</span></button>';
+    }).join('');
+    var picker = '<details class="client-desk-reaction-picker"><summary aria-label="Add a reaction" title="Add a reaction">+</summary><div role="group" aria-label="Choose a reaction">' + messageReactionEmojis.map(function (emoji) {
+      return '<button type="button" data-action="toggle-message-reaction" data-message="' + escapeHtml(messageId) + '" data-emoji="' + escapeHtml(emoji) + '" aria-label="React with ' + escapeHtml(emoji) + '">' + escapeHtml(emoji) + '</button>';
+    }).join('') + '</div></details>';
+    return '<div class="client-desk-chat-reactions" data-message-reactions="' + escapeHtml(messageId) + '">' + reactionPills + picker + '</div>';
   }
 
   function projectInvoices(projectId) {
@@ -1253,14 +1305,23 @@
       var day = new Date(message.created_at).toLocaleDateString('en-ZA');
       var separator = day === previousDay ? '' : '<li class="client-desk-chat-date"><span>' + escapeHtml(dateLabel(message.created_at)) + '</span></li>';
       previousDay = day;
-      return separator + '<li class="client-desk-chat-message client-desk-project-chat-message' + (own ? ' is-own' : '') + '"><span class="client-desk-chat-avatar" aria-hidden="true">' + (own ? escapeHtml(initials(activeProfile)) : 'FC') + '</span><div class="client-desk-chat-bubble"><div class="client-desk-chat-meta"><strong>' + escapeHtml(author) + (message.is_internal ? ' · Private note' : '') + '</strong><time datetime="' + escapeHtml(message.created_at) + '">' + escapeHtml(new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(message.created_at))) + '</time></div><p>' + escapeHtml(message.body) + '</p></div></li>';
+      var attachments = (relatedData.files || []).filter(function (file) {
+        return file.message_id === message.id;
+      }).map(function (file) {
+        var preview = file.content_type && file.content_type.indexOf('image/') === 0 && file.signed_url
+          ? '<img src="' + escapeHtml(file.signed_url) + '" alt="' + escapeHtml(file.file_name) + '" loading="lazy">'
+          : '';
+        return '<a class="client-desk-chat-attachment" href="' + escapeHtml(file.signed_url || '#') + '" target="_blank" rel="noopener noreferrer">' + preview + '<span>' + escapeHtml(file.file_name) + '</span></a>';
+      }).join('');
+      var attachmentMarkup = attachments ? '<div class="client-desk-chat-attachments">' + attachments + '</div>' : '';
+      return separator + '<li class="client-desk-chat-message client-desk-project-chat-message' + (own ? ' is-own' : '') + '" data-project-message="' + escapeHtml(message.id) + '"><span class="client-desk-chat-avatar" aria-hidden="true">' + (own ? escapeHtml(initials(activeProfile)) : 'FC') + '</span><div class="client-desk-chat-bubble"><div class="client-desk-chat-meta"><strong>' + escapeHtml(author) + (message.is_internal ? ' · Private note' : '') + '</strong><time datetime="' + escapeHtml(message.created_at) + '">' + escapeHtml(new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(message.created_at))) + '</time></div>' + (message.body ? '<p>' + escapeHtml(message.body) + '</p>' : '') + attachmentMarkup + renderMessageReactions(message.id) + '</div></li>';
     }).join('') : '<li class="client-desk-footnote">No messages have been exchanged yet.</li>';
     return '<ul class="client-desk-message-list client-desk-project-chat">' + messageItems + '</ul>' +
-      '<form class="client-desk-message-form" data-action="message" data-project="' + escapeHtml(project.id) + '"><label class="client-desk-label" for="message-' + escapeHtml(project.id) + '">' + (activeProfile.role === 'owner' ? 'Reply to client' : 'Message FixerCtrl') + '</label><textarea id="message-' + escapeHtml(project.id) + '" name="body" required maxlength="5000" placeholder="Write a project update or ask a question."></textarea>' + (activeProfile.role === 'owner' ? '<label class="client-desk-checkline"><input name="internal" type="checkbox"><span>Private note (visible to management only)</span></label>' : '') + '<button class="btn" type="submit">Send message</button><p class="client-desk-footnote">Email notifications will be sent when delivery is configured.</p></form>';
+      '<form class="client-desk-message-form" data-action="message" data-project="' + escapeHtml(project.id) + '"><label class="client-desk-label" for="message-' + escapeHtml(project.id) + '">' + (activeProfile.role === 'owner' ? 'Reply to client' : 'Message FixerCtrl') + '</label><textarea id="message-' + escapeHtml(project.id) + '" name="body" maxlength="5000" placeholder="Write a project update or ask a question."></textarea><label class="client-desk-label" for="message-file-' + escapeHtml(project.id) + '">Attach a file (optional; JPG, PNG, WebP, or PDF, up to 10 MB)</label><input id="message-file-' + escapeHtml(project.id) + '" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">' + (activeProfile.role === 'owner' ? '<label class="client-desk-checkline"><input name="internal" type="checkbox"><span>Private note (visible to management only)</span></label>' : '') + '<button class="btn" type="submit">Send message</button><p class="client-desk-footnote">Email notifications will be sent when delivery is configured.</p></form>';
   }
 
   function renderFiles(project) {
-    var files = (relatedData.files || []).filter(function (file) { return file.project_id === project.id; });
+    var files = (relatedData.files || []).filter(function (file) { return file.project_id === project.id && !file.message_id; });
     return '<section data-portal-section="files"><div class="client-desk-section-head"><h2>Documents</h2></div>' +
       (files.length ? '<ul class="client-desk-checklist">' + files.map(function (file) {
         return '<li><span aria-hidden="true">FILE</span><span><a href="' + escapeHtml(file.signed_url || '#') + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(file.file_name) + '</a> / ' + escapeHtml(dateLabel(file.created_at)) + (file.is_internal ? ' / PRIVATE' : '') + '</span></li>';
@@ -1511,7 +1572,7 @@
     if (projectResult.error) throw projectResult.error;
     projectCache = projectResult.data || [];
     var ids = projectCache.map(function (project) { return project.id; });
-    relatedData = { checklist: [], messages: [], teamMessages: [], teamAttachments: [], teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [], profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [], announcements: [], automaticAssignmentEnabled: false };
+    relatedData = { checklist: [], messages: [], messageReactions: [], teamMessages: [], teamAttachments: [], teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [], profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [], announcements: [], automaticAssignmentEnabled: false };
     relatedData.announcements = await queryPortalAnnouncements();
     if (ids.length) {
       var queries = await Promise.all([
@@ -1530,9 +1591,16 @@
         if (result.error) throw result.error;
         relatedData[names[index]] = result.data || [];
       });
+      var projectMessageIds = relatedData.messages.map(function (message) { return message.id; });
+      if (projectMessageIds.length) {
+        var reactions = await client.from('project_message_reactions').select('message_id,user_id,emoji').in('message_id', projectMessageIds);
+        if (reactions.error) throw reactions.error;
+        relatedData.messageReactions = reactions.data || [];
+      }
       await Promise.all(relatedData.files.map(async function (file) {
         var signed = await client.storage.from('client-project-files').createSignedUrl(file.storage_path, 300);
-        file.signed_url = signed.error ? '' : signed.data.signedUrl;
+        if (signed.error) throw signed.error;
+        file.signed_url = signed.data.signedUrl;
       }));
     }
     if (activeProfile.role === 'owner') {
@@ -1806,7 +1874,7 @@
         return '<p><strong>' + escapeHtml(project.title) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(stageMessage) + '</p>' +
           (latestProjectEvent ? '<p class="client-desk-footnote"><strong>Latest update:</strong> ' + escapeHtml(clientEventTitle(latestProjectEvent)) + ' / ' + escapeHtml(dateLabel(latestProjectEvent.created_at)) + '</p>' : '<p class="client-desk-footnote">Updates will appear here as work progresses.</p>') +
           '<div class="client-desk-client-shortcuts"><a class="btn ghost" href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="deliverables">Track project</a><a class="btn ghost" href="#portal-messages" data-portal-page="messages">View messages</a></div>';
-      }).join('') : '<p class="client-desk-footnote">No active projects yet. Use New project request to get started.</p>') + '</section>'
+      }).join('') : '<p class="client-desk-footnote">No active projects yet. Browse services to request a quote and get started.</p>') + '</section>'
       : '';
     var staffWidget = onDashboard && freelancer
       ? '<section class="client-desk-dashboard-widget" data-dashboard-widget="today-tasks"><div class="client-desk-section-head"><h2>Today’s Tasks</h2><a href="#portal-tasks" data-portal-page="tasks">View Tasks</a></div><p>' + (relatedData.steps || []).filter(function (step) { return step.owner_id === activeProfile.id && step.status !== 'done' && step.due_at && new Date(step.due_at).toDateString() === new Date().toDateString(); }).length + ' tasks due today</p><p class="client-desk-footnote">Assigned tasks are listed in My Tasks.</p></section>' +
@@ -1831,24 +1899,22 @@
       ? '<a class="btn" href="#portal-tasks" data-portal-page="tasks">View my tasks</a>'
       : owner
         ? '<a class="btn" href="#portal-projects" data-portal-page="projects">Review projects</a><a class="btn ghost" href="#portal-tasks" data-portal-page="tasks">Open task queue</a>'
-        : '<button class="btn" type="button" data-action="new-request">New project request</button>';
-    var requestPanel = onDashboard && !owner && !freelancer
-      ? '<div class="client-desk-dashboard-tools">' + buildRequestForm() + '</div>'
-      : '';
+        : '<a class="btn" href="#portal-services" data-portal-page="services">Browse services</a>';
     var dashboardDescription = owner ? 'Projects, team, and items to review.'
       : freelancer ? 'Your assignments and due dates.'
         : 'Your projects, updates, and next steps.';
     var dashboardContent = onDashboard
       ? '<div class="client-desk-dashboard-heading"><div><h2>Welcome back, ' + escapeHtml(displayName) + '</h2><p class="client-desk-footnote">' + dashboardDescription + '</p></div><div class="client-desk-dashboard-actions">' + primaryAction + '<button class="btn ghost" type="button" data-action="refresh" aria-label="Refresh workspace" title="Refresh workspace">Refresh</button></div></div>' +
-        attention + requestPanel + renderSummaryStrip() + '<div class="client-desk-dashboard-widgets">' + clientWidget + staffWidget + ownerWidget + '</div>' +
+        attention + renderSummaryStrip() + '<div class="client-desk-dashboard-widgets">' + clientWidget + staffWidget + ownerWidget + '</div>' +
         '<p class="client-desk-form-status" data-portal-status aria-live="polite"></p>'
       : '';
     var projectPageContent = currentPortalPage === 'projects'
-      ? '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Search, filter, and prioritize projects across your pipeline.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (!owner ? '<button class="btn" type="button" data-action="new-request">New project request</button>' : '') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + (!owner ? '<div class="client-desk-dashboard-tools">' + buildRequestForm() + '</div>' : '') + renderProjectPipelineFilters() + '<div id="clientDeskProjectResults">' + renderProjectPipelineResults() + '</div>'
+      ? '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Search, filter, and prioritize projects across your pipeline.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (!owner ? '<a class="btn" href="#portal-services" data-portal-page="services">Browse services</a>' : '') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + renderProjectPipelineFilters() + '<div id="clientDeskProjectResults">' + renderProjectPipelineResults() + '</div>'
       : currentPortalPage === 'tasks' && freelancer ? renderFreelancerTaskList() : '';
     var pageContent = dashboardContent;
     if (currentPortalPage === 'tasks' && owner) pageContent = renderOwnerTaskQueue();
     else if (currentPortalPage === 'projects' || currentPortalPage === 'tasks') pageContent = projectPageContent;
+    else if (currentPortalPage === 'services' && activeProfile.role === 'customer') pageContent = renderServiceStore();
     else if (currentPortalPage === 'communication') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Staff workspace</p><h2>Team Communication</h2><p class="client-desk-footnote">Coordinate work in the group channel or continue a private conversation with a colleague.</p></div></div>' + renderTeamCommunication();
     else if (currentPortalPage === 'calendar') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Delivery schedule</p><h2>Calendar</h2><p class="client-desk-footnote">Due dates from scheduled project steps, in one place.</p></div></div>' + renderCalendar();
     else if (currentPortalPage === 'team' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">People and access</p><h2>Team Management</h2><p class="client-desk-footnote">Manage staff portal access and assign people to project teams.</p></div></div>' + renderFreelancerAccounts() + '<p><a href="#portal-communication" data-portal-page="communication">Open Team Communication</a></p>';
@@ -1918,29 +1984,81 @@
       var messageList = portalRoot.querySelector('.client-desk-team-message-list');
       if (messageList) messageList.scrollTop = messageList.scrollHeight;
     }
+    portalRoot.querySelectorAll('.client-desk-project-chat').forEach(function (messageList) {
+      messageList.scrollTop = messageList.scrollHeight;
+    });
   }
 
   async function submitRequest(form) {
+    if (activeProfile.role !== 'customer') throw new Error('Client access is required to submit a service quote request.');
+    var selectedServices = serviceCart.map(function (id) {
+      return serviceCatalog.find(function (service) { return service.id === id; });
+    }).filter(Boolean);
+    if (!selectedServices.length) throw new Error('Add at least one service to your cart before requesting a quote.');
     var data = new FormData(form);
+    var notes = String(data.get('description') || '').trim();
+    var requestedServices = selectedServices.map(function (service) {
+      return '- ' + service.title + ' (' + service.price + ')';
+    });
+    var description = 'Requested services:\n' + requestedServices.join('\n')
+      + (notes ? '\n\nAdditional details:\n' + notes : '');
+    if (description.length > 5000) throw new Error('Shorten the additional details and try again.');
     var result = await client.rpc('submit_project', {
       p_title: String(data.get('title')).trim(),
       p_service_category: String(data.get('service')),
-      p_description: String(data.get('description')).trim(),
+      p_description: description,
       p_preferred_date: data.get('preferred_date') || null
     });
     if (result.error) throw result.error;
+    serviceCart = [];
     await loadWorkspace();
-    setStatus('Your project request has been received. FixerCtrl will review it and follow up here.', false);
+    setStatus('Your quote request has been sent. FixerCtrl will confirm the scope, deposit, and next steps in the portal.', false);
   }
 
   async function submitMessage(form) {
     var data = new FormData(form);
+    var body = String(data.get('body') || '').trim();
+    var file = data.get('attachment');
+    var hasFile = Boolean(file && file.size);
+    var extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+    if (!body && !hasFile) throw new Error('Write a message or attach a file before sending.');
+    if (body.length > 5000) throw new Error('Keep messages under 5,000 characters.');
+    if (hasFile) {
+      if (!extensions[file.type]) throw new Error('Choose a JPG, PNG, WebP, or PDF attachment.');
+      if (file.size > 10485760) throw new Error('Choose an attachment no larger than 10 MB.');
+    }
+    var isInternal = activeProfile.role === 'owner' && form.querySelector('[name="internal"]') ? form.querySelector('[name="internal"]').checked : false;
     var result = await client.from('project_messages').insert({
       project_id: form.dataset.project,
-      body: String(data.get('body')).trim(),
-      is_internal: activeProfile.role === 'owner' && form.querySelector('[name="internal"]') ? form.querySelector('[name="internal"]').checked : false
-    });
+      body: body || '(Attachment)',
+      is_internal: isInternal
+    }).select('id').single();
     if (result.error) throw result.error;
+    if (hasFile) {
+      var path = form.dataset.project + '/' + result.data.id + '/' + crypto.randomUUID() + '.' + extensions[file.type];
+      var uploaded = await client.storage.from('client-project-files').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploaded.error) {
+        await loadWorkspace();
+        setStatus('Your message was sent, but its attachment could not be uploaded: ' + uploaded.error.message, true);
+        return;
+      }
+      var attachment = await client.from('project_files').insert({
+        project_id: form.dataset.project,
+        message_id: result.data.id,
+        uploaded_by: activeProfile.id,
+        storage_path: path,
+        file_name: file.name.slice(0, 255),
+        content_type: file.type,
+        size_bytes: file.size,
+        is_internal: isInternal
+      });
+      if (attachment.error) {
+        var cleanup = await client.storage.from('client-project-files').remove([path]);
+        await loadWorkspace();
+        setStatus('Your message was sent, but its attachment could not be shared.' + (cleanup.error ? ' The temporary upload could not be removed; contact support.' : ''), true);
+        return;
+      }
+    }
     await loadWorkspace();
     setStatus('Your message has been sent.', false);
   }
@@ -2359,6 +2477,7 @@
       } else if (action === 'signout') {
         await client.auth.signOut();
         activeProfile = null;
+        serviceCart = [];
         notificationStorageKey = '';
         renderSignIn();
       } else if (action === 'notifications') {
@@ -2491,9 +2610,52 @@
         if (assignment.error) throw assignment.error;
         await loadWorkspace();
         setStatus('The assignment and due date have been saved.', false);
-      } else if (action === 'new-request') {
-        var panel = portalRoot.querySelector('[data-request-panel]');
-        if (panel) { panel.open = true; panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      } else if (action === 'toggle-message-reaction') {
+        var messageId = target.dataset.message;
+        var emoji = target.dataset.emoji;
+        if (!messageId || messageReactionEmojis.indexOf(emoji) === -1 || !(relatedData.messages || []).some(function (message) { return message.id === messageId; })) {
+          throw new Error('This message reaction is unavailable. Refresh the project and try again.');
+        }
+        var existingReaction = (relatedData.messageReactions || []).some(function (reaction) {
+          return reaction.message_id === messageId && reaction.user_id === activeProfile.id && reaction.emoji === emoji;
+        });
+        var reactionChange = existingReaction
+          ? await client.from('project_message_reactions').delete().eq('message_id', messageId).eq('user_id', activeProfile.id).eq('emoji', emoji)
+          : await client.from('project_message_reactions').insert({ message_id: messageId, user_id: activeProfile.id, emoji: emoji });
+        if (reactionChange.error) throw reactionChange.error;
+        if (existingReaction) {
+          relatedData.messageReactions = (relatedData.messageReactions || []).filter(function (reaction) {
+            return !(reaction.message_id === messageId && reaction.user_id === activeProfile.id && reaction.emoji === emoji);
+          });
+        } else {
+          relatedData.messageReactions = relatedData.messageReactions || [];
+          relatedData.messageReactions.push({ message_id: messageId, user_id: activeProfile.id, emoji: emoji });
+        }
+        var reactionsContainer = target.closest('[data-message-reactions]');
+        if (reactionsContainer) {
+          reactionsContainer.outerHTML = renderMessageReactions(messageId);
+          var focusedReaction = Array.prototype.find.call(portalRoot.querySelectorAll('[data-action="toggle-message-reaction"]'), function (button) {
+            return button.dataset.message === messageId && button.dataset.emoji === emoji;
+          });
+          if (focusedReaction) focusedReaction.focus();
+        }
+      } else if (action === 'toggle-service-cart') {
+        if (activeProfile.role !== 'customer') throw new Error('Client access is required to choose services.');
+        var serviceId = target.dataset.serviceId;
+        if (!serviceCatalog.some(function (service) { return service.id === serviceId; })) throw new Error('That service is unavailable. Refresh the portal and try again.');
+        var cartIndex = serviceCart.indexOf(serviceId);
+        if (cartIndex === -1) serviceCart.push(serviceId);
+        else serviceCart.splice(cartIndex, 1);
+        var store = portalRoot.querySelector('[data-service-store]');
+        if (store) {
+          store.outerHTML = renderServiceStore();
+          var updatedAction = Array.prototype.find.call(portalRoot.querySelectorAll('[data-action="toggle-service-cart"]'), function (button) {
+            return button.dataset.serviceId === serviceId;
+          });
+          if (updatedAction) updatedAction.focus();
+        } else {
+          renderDashboard();
+        }
       } else if (action === 'refresh') {
         target.disabled = true;
         await loadWorkspace();
@@ -2757,20 +2919,26 @@
       var notificationWrap = portalRoot.querySelector('.client-desk-notification-wrap');
       if (notificationWrap) notificationWrap.classList.remove('is-open');
       portalRoot.querySelectorAll('.client-desk-user-menu, .client-desk-mobile-more').forEach(function (menu) { menu.open = false; });
+      portalRoot.querySelectorAll('.client-desk-reaction-picker[open]').forEach(function (picker) { picker.open = false; });
     }
   }
 
   function handleOutsideClick(event) {
-    if (!portalRoot || event.target.closest('.client-desk-notification-wrap')) return;
-    var panel = portalRoot.querySelector('[data-notification-panel]');
-    var button = portalRoot.querySelector('[data-action="notifications"]');
-    if (panel) panel.hidden = true;
-    if (button) button.setAttribute('aria-expanded', 'false');
-    var wrap = portalRoot.querySelector('.client-desk-notification-wrap');
-    if (wrap) wrap.classList.remove('is-open');
-    if (!event.target.closest('.client-desk-mobile-more')) {
-      portalRoot.querySelectorAll('.client-desk-mobile-more[open]').forEach(function (menu) { menu.open = false; });
+    if (!portalRoot) return;
+    if (!event.target.closest('.client-desk-notification-wrap')) {
+      var panel = portalRoot.querySelector('[data-notification-panel]');
+      var button = portalRoot.querySelector('[data-action="notifications"]');
+      if (panel) panel.hidden = true;
+      if (button) button.setAttribute('aria-expanded', 'false');
+      var wrap = portalRoot.querySelector('.client-desk-notification-wrap');
+      if (wrap) wrap.classList.remove('is-open');
     }
+    portalRoot.querySelectorAll('.client-desk-reaction-picker[open]').forEach(function (picker) {
+      if (!picker.contains(event.target)) picker.open = false;
+    });
+    portalRoot.querySelectorAll('.client-desk-user-menu[open], .client-desk-mobile-more[open]').forEach(function (menu) {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
   }
 
   async function handleSubmit(event) {
@@ -2832,6 +3000,7 @@
         }
         await client.auth.signOut({ scope: 'local' });
         activeProfile = null;
+        serviceCart = [];
         renderSignIn();
         setStatus('Your client account has been removed. Project records remain anonymized.', false);
       }
@@ -2916,6 +3085,7 @@
     if (!session) {
       unsubscribeProgressUpdates();
       activeProfile = null;
+      serviceCart = [];
       currentPortalPage = 'dashboard';
       selectedTeamConversation = 'group';
       projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
@@ -2994,6 +3164,14 @@
     window.setTimeout(showPublicAnnouncement, 500);
   }
 
+  function closePublicAnnouncementOutside(event) {
+    var bubble = document.getElementById('siteAnnouncementBubble');
+    if (!bubble || bubble.contains(event.target)) return;
+    var announcementId = bubble.dataset.announcementId;
+    if (announcementId && publicAnnouncementClosed.indexOf(announcementId) === -1) publicAnnouncementClosed.push(announcementId);
+    bubble.remove();
+  }
+
   function showPublicAnnouncement() {
     var existing = document.getElementById('siteAnnouncementBubble');
     if (onClientPortalRoute() || document.visibilityState === 'hidden') {
@@ -3002,11 +3180,11 @@
     }
     if (existing) {
       var current = publicAnnouncementRows.find(function (row) { return row.id === existing.dataset.announcementId; });
-      if (current && publicAnnouncementIsActive(current) && publicAnnouncementDismissed.indexOf(current.id) === -1) return;
+      if (current && publicAnnouncementIsActive(current) && publicAnnouncementDismissed.indexOf(current.id) === -1 && publicAnnouncementClosed.indexOf(current.id) === -1) return;
       existing.remove();
     }
     var announcement = publicAnnouncementRows.find(function (row) {
-      return publicAnnouncementIsActive(row) && publicAnnouncementDismissed.indexOf(row.id) === -1;
+      return publicAnnouncementIsActive(row) && publicAnnouncementDismissed.indexOf(row.id) === -1 && publicAnnouncementClosed.indexOf(row.id) === -1;
     });
     if (!announcement) return;
 
@@ -3124,6 +3302,7 @@
       else if (!publicAnnouncementHasLoaded) refreshPublicAnnouncements();
       else showPublicAnnouncement();
     });
+    document.addEventListener('pointerdown', closePublicAnnouncementOutside);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && !onClientPortalRoute()) refreshPublicAnnouncements();
     });
@@ -3134,8 +3313,7 @@
   }
 
   function initializeSiteWelcome() {
-    var cooldownKey = 'fixerctrl.welcome.last-dismissed.v1';
-    var cooldown = 5 * 24 * 60 * 60 * 1000;
+    var dismissedThisVisit = false;
     var dialog = document.createElement('dialog');
     dialog.className = 'site-welcome-dialog';
     dialog.setAttribute('aria-labelledby', 'siteWelcomeTitle');
@@ -3152,42 +3330,15 @@
             '<button class="site-welcome-theme" type="button" data-welcome-theme="dark" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-dark" aria-hidden="true"></span><span><strong>Dark mode</strong><small>Low light, high contrast</small></span></button>' +
             '<button class="site-welcome-theme" type="button" data-welcome-theme="light" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-light" aria-hidden="true"></span><span><strong>Light mode</strong><small>Warm, easy-to-read tones</small></span></button>' +
           '</div>' +
-          '<div class="site-welcome-actions"><button class="site-welcome-action site-welcome-action-primary" type="button" data-welcome-close>Start exploring</button><a class="site-welcome-action site-welcome-action-secondary" href="#/terms" data-welcome-close-link>Privacy briefing</a></div>' +
-          '<p class="site-welcome-footnote">No sign-in required. Change your theme any time from the site header.</p>' +
+          '<div class="site-welcome-actions"><a class="site-welcome-action site-welcome-action-primary" href="#/" data-welcome-close-link>Visit the site</a></div>' +
+          '<nav class="site-welcome-choices" aria-label="Explore FixerCtrl"><a class="site-welcome-action site-welcome-action-secondary" href="#/client-desk" data-welcome-close-link>Client &amp; Staff Portal</a><a class="site-welcome-action site-welcome-action-secondary" href="#/blog" data-welcome-close-link>Read the Blog</a><a class="site-welcome-action site-welcome-action-secondary" href="#/podcast" data-welcome-close-link>Listen to the Podcast</a></nav>' +
+          '<p class="site-welcome-footnote">Choose a theme and explore without signing in. <a href="#/terms" data-welcome-close-link>Privacy briefing</a></p>' +
         '</div>' +
       '</div>';
     document.body.appendChild(dialog);
 
-    function getStorageValue() {
-      try {
-        return window.localStorage.getItem(cooldownKey);
-      } catch (error) {
-        console.warn('Welcome preference could not be read from local storage.', error);
-        try {
-          return window.sessionStorage.getItem(cooldownKey);
-        } catch (sessionError) {
-          console.warn('Welcome preference could not be read from session storage.', sessionError);
-          return null;
-        }
-      }
-    }
-
-    function recordDismissal() {
-      var timestamp = String(Date.now());
-      try {
-        window.localStorage.setItem(cooldownKey, timestamp);
-      } catch (error) {
-        console.warn('Welcome preference could not be saved to local storage.', error);
-        try {
-          window.sessionStorage.setItem(cooldownKey, timestamp);
-        } catch (sessionError) {
-          console.error('Welcome preference could not be saved in this browser.', sessionError);
-        }
-      }
-    }
-
     function closeWelcome() {
-      recordDismissal();
+      dismissedThisVisit = true;
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       else dialog.removeAttribute('open');
     }
@@ -3200,9 +3351,7 @@
     }
 
     function showWelcomeIfDue() {
-      if (onClientPortalRoute() || dialog.open) return;
-      var lastDismissed = Number(getStorageValue());
-      if (Number.isFinite(lastDismissed) && lastDismissed > 0 && Date.now() - lastDismissed < cooldown) return;
+      if (onClientPortalRoute() || dismissedThisVisit || dialog.open) return;
       syncThemeChoices();
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
@@ -3217,7 +3366,9 @@
     dialog.querySelectorAll('[data-welcome-close]').forEach(function (button) {
       button.addEventListener('click', closeWelcome);
     });
-    dialog.querySelector('[data-welcome-close-link]').addEventListener('click', closeWelcome);
+    dialog.querySelectorAll('[data-welcome-close-link]').forEach(function (link) {
+      link.addEventListener('click', closeWelcome);
+    });
     dialog.addEventListener('cancel', function (event) {
       event.preventDefault();
       closeWelcome();
