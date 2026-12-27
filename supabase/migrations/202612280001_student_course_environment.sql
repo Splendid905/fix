@@ -26,10 +26,24 @@ begin
   )
   on conflict (id) do update set
     email = excluded.email,
-    display_name = case when public.client_profiles.display_name = '' then excluded.display_name else public.client_profiles.display_name end;
+    display_name = case when public.client_profiles.display_name = '' then excluded.display_name else public.client_profiles.display_name end,
+    role = case
+      when public.client_profiles.role in ('owner', 'freelancer', 'deleted') then public.client_profiles.role
+      when public.client_profiles.role = 'customer' and excluded.role = 'student' then 'student'
+      else public.client_profiles.role
+    end;
   return new;
 end;
 $$;
+
+-- Repair profiles for student registrations that may already exist before the
+-- role constraint and student trigger were added.
+update public.client_profiles profile
+set role = 'student'
+from auth.users auth_user
+where profile.id = auth_user.id
+  and profile.role = 'customer'
+  and lower(coalesce(auth_user.raw_user_meta_data ->> 'portal_role', '')) = 'student';
 
 create table if not exists public.courses (
   id uuid primary key default gen_random_uuid(),

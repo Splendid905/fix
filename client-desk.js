@@ -3248,7 +3248,10 @@
         if (signupResponse.error) throw signupResponse.error;
         if (signupResponse.data.session) {
           form.reset();
-          setStatus('Client account created. Your portal is ready.', false, form);
+          var createdRole = String(signupData.get('portal_role') || 'customer');
+          setStatus(createdRole === 'student'
+            ? 'Student account created. Your learning workspace is ready.'
+            : 'Client account created. Your portal is ready.', false, form);
         } else {
           form.reset();
           setStatus('Account request received. Check your email to confirm your address, then sign in.', false, form);
