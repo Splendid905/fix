@@ -669,8 +669,15 @@
   html[data-theme="light"] .page-banner { border-color: var(--line); background: var(--surface); }
   html[data-theme="light"] .page-banner-copy { background: linear-gradient(90deg, rgba(238,237,233,.96) 0%, rgba(238,237,233,.84) 42%, rgba(238,237,233,.12) 100%); }
   html[data-theme="light"] .page-banner-art.has-image img { filter: saturate(1.08) contrast(1.05) brightness(1.02); }
-  html[data-theme="light"] .hero.page-banner .hero-copy { width: 55%; background: var(--surface); }
-  html[data-theme="light"] .hero.page-banner .hero-carousel { right: 0; left: auto; width: 45%; }
+  html[data-theme="light"] .hero.page-banner .hero-copy {
+    --fg: #F2F2F2;
+    --muted: #D0CCC4;
+    --link: #79B8FF;
+    --focus: #79B8FF;
+    width: auto;
+    background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.52) 48%, rgba(10,10,10,.1) 100%);
+    color: #F2F2F2;
+  }
   html[data-theme="light"] .hero-banner-art { filter: saturate(1.08) contrast(1.05) brightness(1.02); }
   html[data-theme="light"] .project,
   html[data-theme="light"] .feature-card,
@@ -704,7 +711,7 @@
     --line: #4A4741;
     --link: #79B8FF;
     --focus: #79B8FF;
-    background: #252422;
+    background: linear-gradient(180deg, #101010 0%, #0A0A0A 100%);
     color: #F2F2F2;
     border-top-color: #302D28;
   }
@@ -793,12 +800,6 @@
   html[data-theme="light"] .chip[aria-pressed="true"]:active { background-color: var(--fg); color: var(--bg); }
   html[data-theme="light"] .social-icon:focus-visible { border-color: #0969DA; box-shadow: 0 0 0 2px rgba(9,105,218,.2); }
   html[data-theme="light"] .social-icon:active { transform: translateY(0); }
-  @media (max-width: 760px) {
-    html[data-theme="light"] .hero.page-banner { display: flex; height: auto; min-height: 0; flex-direction: column; }
-    html[data-theme="light"] .hero.page-banner .hero-carousel { position: relative; inset: auto; width: 100%; height: clamp(11rem, 55vw, 18rem); }
-    html[data-theme="light"] .hero.page-banner .hero-copy { width: 100%; height: auto; min-height: 0; padding: clamp(1.25rem, 4vw, 2rem); }
-    html[data-theme="light"] .hero.page-banner .hero-carousel-controls { right: .75rem; left: auto; bottom: .75rem; }
-  }
   @media (max-width: 680px) {
     .footer-main { grid-template-columns: 1fr 1fr; gap: 2rem 1.5rem; padding-block: 2.5rem; }
     .footer-brand { grid-column: 1 / -1; }
