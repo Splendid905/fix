@@ -49,7 +49,6 @@
   --desk-success: #176b3a;
   --desk-warning: #805700;
   --desk-danger: #a82020;
-  background: var(--desk-bg);
   color: var(--desk-text);
   color-scheme: light;
 }
@@ -1069,7 +1068,6 @@
   --desk-border: #30363d;
   --desk-accent: #1d9bf0;
   --desk-accent-text: #79b8ff;
-  background: var(--desk-bg);
   color: var(--desk-text);
   color-scheme: dark;
 }
