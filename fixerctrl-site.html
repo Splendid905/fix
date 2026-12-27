@@ -448,7 +448,7 @@
   .quick-find-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
   .quick-find-link { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-content: start; align-items: start; column-gap: .75rem; row-gap: .35rem; min-height: 8.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--fg); text-decoration: none; transition: border-color .18s ease, transform .18s ease, background .18s ease; }
   .quick-find-link:hover { border-color: var(--accent); background: var(--surface-strong); transform: translateY(-2px); text-decoration: none; }
-  .quick-find-icon { grid-column: 1; grid-row: 1 / 4; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--accent); }
+  .quick-find-icon { grid-column: 1; grid-row: 1 / 4; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--accent); }
   .quick-find-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .quick-find-link > span:not(.quick-find-icon) { grid-column: 2; color: var(--accent); font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
   .quick-find-link strong { font-size: 1rem; line-height: 1.3; }
