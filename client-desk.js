@@ -30,6 +30,10 @@
   var publicAnnouncementHasLoaded = false;
   var dashboardStorageKey = '';
   var dashboardPreferences = { order: [], hidden: [] };
+  var projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
+  var taskQueueState = { query: '', status: 'open', assignee: 'all', due: 'all', sort: 'due', page: 1 };
+  var teamDirectoryState = { query: '', role: 'all', page: 1 };
+  var portalListPageSize = 20;
   var categories = [
     ['web', 'Web development'],
     ['it_support', 'IT support'],
@@ -62,33 +66,33 @@
 
   function renderAttentionPanel() {
     var actions = [];
-    function addAction(projectId, label, section) {
+    function addAction(projectId, label, section, stepId) {
       if (actions.length >= (activeProfile.role === 'customer' ? 1 : 5) || !projectId) return;
-      actions.push({ target: 'clientDeskProject-' + projectId, label: label, section: section || '' });
+      actions.push({ projectId: projectId, label: label, section: section || '', stepId: stepId || '' });
     }
     if (activeProfile.role === 'owner') {
       projectCache.filter(function (project) { return ['received', 'awaiting_approval'].indexOf(project.status) !== -1; })
         .slice(0, 5).forEach(function (project) { addAction(project.id, 'Review request: ' + project.title, 'management'); });
       (relatedData.steps || []).filter(function (step) { return step.status === 'in_review'; }).forEach(function (step) {
         var project = projectCache.find(function (item) { return item.id === step.project_id; });
-        if (project) addAction(project.id, 'Review deliverable: ' + step.title, 'deliverables');
+        if (project) addAction(project.id, 'Review deliverable: ' + step.title, 'deliverables', step.id);
       });
     } else if (activeProfile.role === 'freelancer') {
       (relatedData.steps || []).filter(function (step) {
         return step.owner_id === activeProfile.id && step.status !== 'done';
       }).forEach(function (step) {
         var project = projectCache.find(function (item) { return item.id === step.project_id; });
-        if (project) addAction(project.id, 'Update task: ' + step.title, 'deliverables');
+        if (project) addAction(project.id, 'Update task: ' + step.title, 'deliverables', step.id);
       });
     } else {
       (relatedData.steps || []).filter(function (step) { return step.status === 'in_review'; }).forEach(function (step) {
         var project = projectCache.find(function (item) { return item.id === step.project_id; });
-        if (project) addAction(project.id, activeProfile.role === 'customer' ? 'A deliverable is ready for your approval' : 'Review deliverable: ' + step.title, 'deliverables');
+        if (project) addAction(project.id, activeProfile.role === 'customer' ? 'A deliverable is ready for your approval' : 'Review deliverable: ' + step.title, 'deliverables', step.id);
       });
       (relatedData.checklist || []).filter(function (item) { return item.owner_kind === 'customer' && !item.completed_at; })
         .forEach(function (item) {
           var project = projectCache.find(function (project) { return project.id === item.project_id; });
-          if (project) addAction(project.id, activeProfile.role === 'customer' ? 'A project item needs your attention' : 'Complete checklist: ' + item.title);
+          if (project) addAction(project.id, activeProfile.role === 'customer' ? 'A project item needs your attention' : 'Complete checklist: ' + item.title, 'checklist');
         });
       (relatedData.quotes || []).filter(function (quote) { return quote.status === 'sent'; }).forEach(function (quote) {
         var project = projectCache.find(function (item) { return item.id === quote.project_id; });
@@ -97,24 +101,42 @@
     }
     var actionList = actions.length
       ? '<ul>' + actions.map(function (action) {
-        var projectId = action.target.replace('clientDeskProject-', '');
         var targetPage = activeProfile.role === 'freelancer' ? 'tasks' : 'projects';
-        return '<li><span>' + escapeHtml(action.label) + '</span><a href="#portal-' + targetPage + '" data-portal-page="' + targetPage + '" data-open-project="' + escapeHtml(projectId) + '" data-open-section="deliverables">View tracker</a></li>';
+        var linkLabel = action.section === 'billing' ? 'Review quote'
+          : action.section === 'checklist' ? 'View item'
+            : action.stepId ? (activeProfile.role === 'freelancer' ? 'Open task' : 'Review deliverable')
+              : action.section === 'management' ? 'Review request' : 'Open project';
+        return '<li><span>' + escapeHtml(action.label) + '</span><a href="#portal-' + targetPage + '" data-portal-page="' + targetPage + '" data-open-project="' + escapeHtml(action.projectId) + '" data-open-section="' + escapeHtml(action.section || 'deliverables') + '"' + (action.stepId ? ' data-open-step="' + escapeHtml(action.stepId) + '"' : '') + '>' + linkLabel + '</a></li>';
       }).join('') + '</ul>'
-      : '<p class="client-desk-footnote">You’re all caught up. There are no actions requiring attention.</p>';
-    return '<section class="client-desk-attention" aria-labelledby="attention-heading"><div class="client-desk-attention-heading"><span class="client-desk-attention-icon" aria-hidden="true">!</span><h2 id="attention-heading">Requires Your Attention</h2></div>' + actionList + '</section>';
+      : '<p class="client-desk-footnote">You’re all caught up. No action is needed right now.</p>';
+    return '<section class="client-desk-attention" aria-labelledby="attention-heading"><div class="client-desk-attention-heading"><h2 id="attention-heading">Next steps</h2></div>' + actionList + '</section>';
   }
 
   function renderSummaryStrip() {
     var active = projectCache.filter(function (project) { return ['complete', 'paused'].indexOf(project.status) === -1; }).length;
-    var approvals = (relatedData.steps || []).filter(function (step) { return step.status === 'in_review'; }).length;
+    var approvals = (relatedData.steps || []).filter(function (step) {
+      return step.status === 'in_review' && (activeProfile.role !== 'freelancer' || step.owner_id === activeProfile.id);
+    }).length;
+    if (activeProfile.role === 'owner') {
+      var openSteps = (relatedData.steps || []).filter(function (step) { return step.status !== 'done'; });
+      var start = new Date();
+      start.setHours(0, 0, 0, 0);
+      var overdue = openSteps.filter(function (step) {
+        if (!step.due_at) return false;
+        var due = new Date(step.due_at);
+        due.setHours(0, 0, 0, 0);
+        return !Number.isNaN(due.getTime()) && due < start;
+      }).length;
+      return '<div class="client-desk-summary-strip is-four-column" aria-label="Workspace summary"><a href="#portal-projects" data-portal-page="projects"><span>Active Projects</span><strong>' + active + '</strong></a><a href="#portal-tasks" data-portal-page="tasks" data-task-status="in_review"><span>Tasks in Review</span><strong>' + approvals + '</strong></a><a href="#portal-tasks" data-portal-page="tasks" data-task-assignee="unassigned"><span>Unassigned Tasks</span><strong>' + openSteps.filter(function (step) { return !step.owner_id; }).length + '</strong></a><a href="#portal-tasks" data-portal-page="tasks" data-task-due="overdue"><span>Overdue Tasks</span><strong>' + overdue + '</strong></a></div>';
+    }
     var invoices = (relatedData.invoices || []).filter(function (invoice) { return ['sent', 'overdue'].indexOf(invoice.status) !== -1; }).length;
     var tasks = (relatedData.steps || []).filter(function (step) { return step.owner_id === activeProfile.id && step.status !== 'done'; }).length;
-    var thirdLabel = activeProfile.role === 'freelancer' ? 'My Active Tasks' : 'Open Invoices';
+    var reviewLabel = activeProfile.role === 'freelancer' ? 'Tasks in Review' : 'Deliverables to Review';
+    var thirdLabel = activeProfile.role === 'freelancer' ? 'Active Tasks' : 'Open Invoices';
     var thirdCount = activeProfile.role === 'freelancer' ? tasks : invoices;
     var projectPage = activeProfile.role === 'freelancer' ? 'tasks' : 'projects';
     var lastPage = activeProfile.role === 'freelancer' ? 'tasks' : activeProfile.role === 'owner' ? 'finance' : 'billing';
-    return '<div class="client-desk-summary-strip" aria-label="Workspace summary"><a href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '"><span>Active Projects</span><strong>' + active + '</strong></a><a href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '"><span>Pending Approvals</span><strong>' + approvals + '</strong></a><a href="#portal-' + lastPage + '" data-portal-page="' + lastPage + '"><span>' + thirdLabel + '</span><strong>' + thirdCount + '</strong></a></div>';
+    return '<div class="client-desk-summary-strip" aria-label="Workspace summary"><a href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '"><span>Active Projects</span><strong>' + active + '</strong></a><a href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '"><span>' + reviewLabel + '</span><strong>' + approvals + '</strong></a><a href="#portal-' + lastPage + '" data-portal-page="' + lastPage + '"><span>' + thirdLabel + '</span><strong>' + thirdCount + '</strong></a></div>';
   }
 
   function money(amount, currency) {
@@ -170,6 +192,7 @@
     if (profile.role === 'owner') return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
       { label: 'Projects', icon: 'projects', page: 'projects', mobilePrimary: true },
+      { label: 'Task Queue', icon: 'tasks', page: 'tasks' },
       { label: 'Clients', icon: 'team', page: 'clients' },
       { label: 'Team Management', icon: 'team', page: 'team' },
       { label: 'Team Communication', icon: 'messages', page: 'communication', mobilePrimary: true },
@@ -193,7 +216,7 @@
       { label: 'Projects', icon: 'projects', page: 'projects', mobilePrimary: true },
       { label: 'Documents', icon: 'files', page: 'documents' },
       { label: 'Messages', icon: 'messages', page: 'messages', mobilePrimary: true },
-      { label: 'Invoices & Payments', icon: 'billing', page: 'billing', mobilePrimary: true },
+      { label: 'Invoices & Payments', icon: 'billing', page: 'billing' },
       { label: 'Support', icon: 'support', href: '#/contact' }
     ];
   }
@@ -286,7 +309,7 @@
     var labels = {
       dashboard: 'Dashboard',
       projects: activeProfile.role === 'freelancer' ? 'My Tasks' : 'Projects',
-      tasks: 'My Tasks',
+      tasks: activeProfile.role === 'owner' ? 'Task Queue' : 'My Tasks',
       clients: 'Clients',
       team: 'Team Management',
       communication: 'Team Communication',
@@ -306,7 +329,7 @@
 
   function portalPageAllowed(page, role) {
     var allowed = {
-      owner: ['dashboard', 'projects', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
+      owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
       customer: ['dashboard', 'projects', 'documents', 'messages', 'billing', 'profile']
     };
@@ -466,14 +489,9 @@
     ];
     if (activeProfile.role === 'freelancer') return [
       ['today-tasks', 'Today’s Tasks'],
-      ['deadlines-week', 'Deadlines This Week'],
-      ['earnings-period', 'Earnings This Period']
+      ['deadlines-week', 'Deadlines This Week']
     ];
-    return [
-      ['project-progress', 'Project Progress'],
-      ['upcoming-approvals', 'Upcoming Approvals'],
-      ['latest-update', 'Latest Update']
-    ];
+    return [['project-progress', 'Project Snapshot']];
   }
 
   function saveDashboardPreferences() {
@@ -486,9 +504,15 @@
     var order = dashboardPreferences.order.filter(function (key) { return defaults.indexOf(key) !== -1; });
     defaults.forEach(function (key) { if (order.indexOf(key) === -1) order.push(key); });
     var widgets = order.map(function (key) { return widgetMap.find(function (widget) { return widget[0] === key; }); });
-    return '<details class="client-desk-dashboard-customize"><summary>Customize Dashboard</summary><p>Choose which widgets to show and adjust their order.</p><div class="client-desk-dashboard-widget-settings">' + widgets.map(function (widget, index) {
+    var description = widgets.length > 1
+      ? 'Choose which widgets to show and adjust their order.'
+      : 'Choose whether to show the project snapshot.';
+    return '<details class="client-desk-dashboard-customize"><summary>Customize Dashboard</summary><p>' + description + '</p><div class="client-desk-dashboard-widget-settings">' + widgets.map(function (widget, index) {
       var hidden = dashboardPreferences.hidden.indexOf(widget[0]) !== -1;
-      return '<div><label><input type="checkbox" data-action="dashboard-widget-toggle" data-widget="' + widget[0] + '"' + (hidden ? '' : ' checked') + '> ' + widget[1] + '</label><span><button type="button" data-action="dashboard-widget-move" data-widget="' + widget[0] + '" data-direction="up" aria-label="Move ' + widget[1] + ' up"' + (index === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-action="dashboard-widget-move" data-widget="' + widget[0] + '" data-direction="down" aria-label="Move ' + widget[1] + ' down"' + (index === widgets.length - 1 ? ' disabled' : '') + '>↓</button></span></div>';
+      var moveControls = widgets.length > 1
+        ? '<span><button type="button" data-action="dashboard-widget-move" data-widget="' + widget[0] + '" data-direction="up" aria-label="Move ' + widget[1] + ' up"' + (index === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-action="dashboard-widget-move" data-widget="' + widget[0] + '" data-direction="down" aria-label="Move ' + widget[1] + ' down"' + (index === widgets.length - 1 ? ' disabled' : '') + '>↓</button></span>'
+        : '';
+      return '<div><label><input type="checkbox" data-action="dashboard-widget-toggle" data-widget="' + widget[0] + '"' + (hidden ? '' : ' checked') + '> ' + widget[1] + '</label>' + moveControls + '</div>';
     }).join('') + '</div><button type="button" data-action="dashboard-widget-reset">Reset to defaults</button></details>';
   }
 
@@ -635,8 +659,14 @@
 
     var navLinks = renderNavigationLinks(navigation);
     var mobileNav = renderMobileNavigation(navigation);
-    var searchLabel = currentPortalPage === 'tasks' ? 'Search tasks' : 'Search projects';
-    var search = '<div class="field search client-desk-toolbar-search"><label for="portalSearch">' + searchLabel + '</label><div class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="5.5"></circle><path d="M16 16L21 21"></path></svg><input id="portalSearch" type="search" data-portal-search placeholder="' + searchLabel + '"></div></div>';
+    var searchLabel = currentPortalPage === 'tasks' ? 'Search task title, project, or staff'
+      : currentPortalPage === 'team' ? 'Search team name or email' : 'Search projects, clients, or staff';
+    var searchablePage = currentPortalPage === 'projects' || currentPortalPage === 'tasks' || currentPortalPage === 'team';
+    var searchValue = currentPortalPage === 'tasks' && profile.role === 'owner'
+      ? taskQueueState.query
+      : currentPortalPage === 'projects' ? projectPipelineState.query
+        : currentPortalPage === 'team' ? teamDirectoryState.query : '';
+    var search = searchablePage ? '<div class="field search client-desk-toolbar-search"><label for="portalSearch">' + searchLabel + '</label><div class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="5.5"></circle><path d="M16 16L21 21"></path></svg><input id="portalSearch" type="search" data-portal-search value="' + escapeHtml(searchValue) + '" placeholder="' + searchLabel + '" aria-keyshortcuts="Control+K Meta+K"></div></div>' : '';
     var notifications = renderNotifications(profile);
     var currentLabel = portalPageTitle(currentPortalPage);
     var accountMenu = '<details class="client-desk-user-menu" id="clientDeskProfile"><summary><span class="client-desk-avatar" aria-hidden="true">' + escapeHtml(initials(profile)) + '</span><span><strong>' + escapeHtml(name) + '</strong><small>' + escapeHtml(role) + '</small></span><span class="client-desk-menu-chevron" aria-hidden="true">⌄</span></summary><div class="client-desk-user-popover"><p>' + escapeHtml(profile.email || '') + '</p><button type="button" data-action="theme">' + portalIcon(portalTheme === 'light' ? 'moon' : 'sun') + (portalTheme === 'light' ? 'Use dark appearance' : 'Use light appearance') + '</button><button type="button" data-action="signout">Sign Out</button></div></details>';
@@ -689,7 +719,7 @@
   }
 
   function buildRequestForm() {
-    return '<details class="client-desk-card" data-request-panel><summary><strong>Submit a Project Request</strong><span class="client-desk-status" data-status="received">Request Received</span></summary>' +
+    return '<details class="client-desk-card" data-request-panel><summary><strong>New project request</strong><span class="client-desk-footnote">Tell us what you need</span></summary>' +
       '<form class="client-desk-message-form" data-action="request"><div class="client-desk-field-grid">' +
       '<div class="field"><label class="client-desk-label" for="requestTitle">Project title</label><input id="requestTitle" name="title" type="text" maxlength="120" required placeholder="e.g. Small business website"></div>' +
       '<div class="field"><label class="client-desk-label" for="requestCategory">Service</label><select id="requestCategory" name="service" required>' + categories.map(function (item) { return '<option value="' + item[0] + '">' + item[1] + '</option>'; }).join('') + '</select></div></div>' +
@@ -907,6 +937,195 @@
       ? '<button class="btn" type="button" data-action="step-advance" data-step="' + escapeHtml(step.id) + '" data-status="' + nextStatus + '">Move to Next Step</button>'
       : '<p class="client-desk-footnote">' + (step.status === 'in_review' ? 'This task is awaiting review.' : 'This task has been approved.') + '</p>';
     return '<article class="client-desk-staff-task"><div class="client-desk-staff-task-head"><div><h3>' + escapeHtml(step.title) + '</h3><p>' + escapeHtml(project ? project.title : 'Project') + (step.due_at ? ' · Due ' + escapeHtml(dateLabel(step.due_at)) : '') + '</p></div></div>' + tracker + nextAction + '<details class="client-desk-more-options"><summary>Details</summary><p class="client-desk-footnote">Current status: ' + escapeHtml(stepStatusLabel(step.status)) + (step.owner_display_name ? ' · Assigned to ' + escapeHtml(step.owner_display_name) : '') + '</p>' + (step.review_feedback ? '<p>' + escapeHtml(step.review_feedback) + '</p>' : '') + '</details></article>';
+  }
+
+  function filteredPipelineProjects() {
+    var state = projectPipelineState;
+    var query = state.query.trim().toLowerCase();
+    var profilesById = Object.create(null);
+    (relatedData.profiles || []).concat(relatedData.teamDirectory || []).forEach(function (person) {
+      profilesById[person.id] = person;
+    });
+    var assigneesByProject = Object.create(null);
+    (relatedData.teamAssignments || []).forEach(function (assignment) {
+      if (!assigneesByProject[assignment.project_id]) assigneesByProject[assignment.project_id] = [];
+      assigneesByProject[assignment.project_id].push(assignment.user_id);
+    });
+    var taskSearchByProject = Object.create(null);
+    (relatedData.steps || []).forEach(function (step) {
+      taskSearchByProject[step.project_id] = (taskSearchByProject[step.project_id] || '') + ' ' + step.title + ' ' + step.status;
+    });
+    var projects = projectCache.filter(function (project) {
+      if (state.status !== 'all' && project.status !== state.status) return false;
+      if (state.category !== 'all' && project.service_category !== state.category) return false;
+      var assignees = assigneesByProject[project.id] || [];
+      if (state.assignee === 'unassigned' && assignees.length) return false;
+      if (state.assignee !== 'all' && state.assignee !== 'unassigned' && assignees.indexOf(state.assignee) === -1) return false;
+      if (!query) return true;
+      var customer = profilesById[project.customer_id];
+      var assignedNames = assignees.map(function (id) {
+        var person = profilesById[id];
+        return person ? (person.display_name || '') + ' ' + (person.email || '') : '';
+      }).join(' ');
+      var searchText = [project.title, project.reference, project.service_category, project.status, project.next_action,
+        customer && customer.display_name, customer && customer.email, assignedNames, taskSearchByProject[project.id]].join(' ').toLowerCase();
+      return searchText.indexOf(query) !== -1;
+    });
+    var attentionOrder = ['received', 'awaiting_approval', 'awaiting_customer', 'awaiting_payment', 'scoping', 'in_progress', 'review', 'handover', 'paused', 'complete'];
+    projects.sort(function (left, right) {
+      if (state.sort === 'title') return left.title.localeCompare(right.title);
+      if (state.sort === 'oldest') return new Date(left.created_at) - new Date(right.created_at);
+      if (state.sort === 'updated') return new Date(right.updated_at) - new Date(left.updated_at);
+      return attentionOrder.indexOf(left.status) - attentionOrder.indexOf(right.status)
+        || new Date(right.updated_at) - new Date(left.updated_at);
+    });
+    return projects;
+  }
+
+  function renderListPagination(page, pageCount, action, itemLabel) {
+    if (pageCount < 2) return '';
+    return '<nav class="client-desk-list-pagination" aria-label="' + escapeHtml(itemLabel) + ' pages"><button class="btn ghost" type="button" data-action="' + action + '" data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + page + ' of ' + pageCount + '</span><button class="btn ghost" type="button" data-action="' + action + '" data-page="' + (page + 1) + '"' + (page >= pageCount ? ' disabled' : '') + '>Next</button></nav>';
+  }
+
+  function renderProjectPipelineFilters() {
+    var statusOptions = statuses.map(function (entry) {
+      return '<option value="' + entry[0] + '"' + (projectPipelineState.status === entry[0] ? ' selected' : '') + '>' + escapeHtml(entry[1]) + '</option>';
+    }).join('');
+    var categoryOptions = categories.map(function (entry) {
+      return '<option value="' + entry[0] + '"' + (projectPipelineState.category === entry[0] ? ' selected' : '') + '>' + escapeHtml(entry[1]) + '</option>';
+    }).join('');
+    var assignees = activeProfile.role === 'owner'
+      ? '<div class="field"><label class="client-desk-label" for="pipelineAssignee">Project team</label><select id="pipelineAssignee" data-project-filter="assignee"><option value="all">All teams</option><option value="unassigned"' + (projectPipelineState.assignee === 'unassigned' ? ' selected' : '') + '>No staff assigned</option>' + (relatedData.freelancers || []).map(function (person) {
+        return '<option value="' + escapeHtml(person.id) + '"' + (projectPipelineState.assignee === person.id ? ' selected' : '') + '>' + escapeHtml(person.display_name || person.email) + '</option>';
+      }).join('') + '</select></div>'
+      : '';
+    return '<div class="client-desk-filter-panel" aria-label="Project pipeline filters"><div class="field"><label class="client-desk-label" for="pipelineStatus">Status</label><select id="pipelineStatus" data-project-filter="status"><option value="all">All statuses</option>' + statusOptions + '</select></div><div class="field"><label class="client-desk-label" for="pipelineCategory">Service</label><select id="pipelineCategory" data-project-filter="category"><option value="all">All services</option>' + categoryOptions + '</select></div>' + assignees + '<div class="field"><label class="client-desk-label" for="pipelineSort">Sort by</label><select id="pipelineSort" data-project-filter="sort"><option value="attention"' + (projectPipelineState.sort === 'attention' ? ' selected' : '') + '>Priority</option><option value="updated"' + (projectPipelineState.sort === 'updated' ? ' selected' : '') + '>Recently updated</option><option value="oldest"' + (projectPipelineState.sort === 'oldest' ? ' selected' : '') + '>Oldest first</option><option value="title"' + (projectPipelineState.sort === 'title' ? ' selected' : '') + '>Project name</option></select></div><button class="btn ghost" type="button" data-action="reset-project-filters">Reset filters</button></div>';
+  }
+
+  function renderProjectPipelineResults() {
+    var matches = filteredPipelineProjects();
+    var pageCount = Math.max(1, Math.ceil(matches.length / portalListPageSize));
+    projectPipelineState.page = Math.min(Math.max(projectPipelineState.page, 1), pageCount);
+    var start = (projectPipelineState.page - 1) * portalListPageSize;
+    var visible = matches.slice(start, start + portalListPageSize);
+    var range = matches.length ? (start + 1) + '-' + Math.min(start + portalListPageSize, matches.length) : '0';
+    var content = visible.length
+      ? visible.map(renderProject).join('')
+      : !projectCache.length
+        ? '<div class="client-desk-empty"><h3>' + (activeProfile.role === 'owner' ? 'No projects yet' : 'No active projects') + '</h3><p>' + (activeProfile.role === 'owner' ? 'New client requests will appear here for review.' : 'Submit a project request to start a conversation with FixerCtrl.') + '</p></div>'
+        : '<div class="client-desk-empty"><h3>No matching projects</h3><p>Adjust your search or filters to see more of the pipeline.</p></div>';
+    return '<div class="client-desk-list-summary" role="status">Showing ' + range + ' of ' + matches.length + ' matching projects (' + projectCache.length + ' total)</div>' + content + renderListPagination(projectPipelineState.page, pageCount, 'project-page', 'Project pipeline');
+  }
+
+  function taskQueueAssignee(step, staffById) {
+    if (!step.owner_id) return 'Unassigned';
+    var person = staffById && staffById[step.owner_id] || (relatedData.freelancers || []).find(function (profile) { return profile.id === step.owner_id; });
+    return person ? person.display_name || person.email : step.owner_display_name || 'Assigned staff';
+  }
+
+  function taskQueueMatches(step, project, profilesById, staffById, query, start, weekEnd) {
+    var state = taskQueueState;
+    if (state.status === 'open' && step.status === 'done') return false;
+    if (state.status !== 'all' && state.status !== 'open' && step.status !== state.status) return false;
+    if (state.assignee === 'unassigned' && step.owner_id) return false;
+    if (state.assignee !== 'all' && state.assignee !== 'unassigned' && step.owner_id !== state.assignee) return false;
+    var dueDate = step.due_at ? new Date(step.due_at) : null;
+    if (!dueDate || Number.isNaN(dueDate.getTime())) {
+      if (state.due !== 'all' && state.due !== 'no-date') return false;
+    } else {
+      if (state.due === 'no-date') return false;
+      var dueDay = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate());
+      var today = start.getTime();
+      if (state.due === 'overdue' && (step.status === 'done' || dueDay.getTime() >= today)) return false;
+      if (state.due === 'today' && (step.status === 'done' || dueDay.getTime() !== today)) return false;
+      if (state.due === 'week' && (step.status === 'done' || dueDay.getTime() < today || dueDay.getTime() >= weekEnd.getTime())) return false;
+    }
+    var customer = project && profilesById[project.customer_id];
+    var queryText = [step.title, step.status, taskQueueAssignee(step, staffById), project && project.title, project && project.reference,
+      customer && customer.display_name, customer && customer.email, step.due_at].join(' ').toLowerCase();
+    return !query || queryText.indexOf(query) !== -1;
+  }
+
+  function filteredOwnerTasks() {
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var weekEnd = new Date(today);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    var query = taskQueueState.query.trim().toLowerCase();
+    var projectsById = Object.create(null);
+    projectCache.forEach(function (project) { projectsById[project.id] = project; });
+    var profilesById = Object.create(null);
+    (relatedData.profiles || []).forEach(function (profile) { profilesById[profile.id] = profile; });
+    var staffById = Object.create(null);
+    (relatedData.freelancers || []).forEach(function (profile) { staffById[profile.id] = profile; });
+    var tasks = (relatedData.steps || []).filter(function (step) {
+      return taskQueueMatches(step, projectsById[step.project_id], profilesById, staffById, query, today, weekEnd);
+    });
+    tasks.sort(function (left, right) {
+      if (taskQueueState.sort === 'title') return left.title.localeCompare(right.title);
+      if (taskQueueState.sort === 'updated') return new Date(right.updated_at || 0) - new Date(left.updated_at || 0);
+      var leftDue = left.due_at ? new Date(left.due_at).getTime() : Number.MAX_SAFE_INTEGER;
+      var rightDue = right.due_at ? new Date(right.due_at).getTime() : Number.MAX_SAFE_INTEGER;
+      return leftDue - rightDue;
+    });
+    return tasks;
+  }
+
+  function renderOwnerTaskQueueFilters() {
+    var assignees = (relatedData.freelancers || []).map(function (person) {
+      return '<option value="' + escapeHtml(person.id) + '"' + (taskQueueState.assignee === person.id ? ' selected' : '') + '>' + escapeHtml(person.display_name || person.email) + '</option>';
+    }).join('');
+    return '<div class="client-desk-filter-panel" aria-label="Task queue filters"><div class="field"><label class="client-desk-label" for="taskQueueStatus">Task status</label><select id="taskQueueStatus" data-task-filter="status"><option value="open"' + (taskQueueState.status === 'open' ? ' selected' : '') + '>Open tasks</option><option value="all"' + (taskQueueState.status === 'all' ? ' selected' : '') + '>All statuses</option>' + stepStatuses.map(function (entry) {
+      return '<option value="' + entry[0] + '"' + (taskQueueState.status === entry[0] ? ' selected' : '') + '>' + escapeHtml(entry[1]) + '</option>';
+    }).join('') + '</select></div><div class="field"><label class="client-desk-label" for="taskQueueAssignee">Assigned to</label><select id="taskQueueAssignee" data-task-filter="assignee"><option value="all">Everyone</option><option value="unassigned"' + (taskQueueState.assignee === 'unassigned' ? ' selected' : '') + '>Unassigned</option>' + assignees + '</select></div><div class="field"><label class="client-desk-label" for="taskQueueDue">Due date</label><select id="taskQueueDue" data-task-filter="due"><option value="all"' + (taskQueueState.due === 'all' ? ' selected' : '') + '>Any date</option><option value="overdue"' + (taskQueueState.due === 'overdue' ? ' selected' : '') + '>Overdue</option><option value="today"' + (taskQueueState.due === 'today' ? ' selected' : '') + '>Due today</option><option value="week"' + (taskQueueState.due === 'week' ? ' selected' : '') + '>Next 7 days</option><option value="no-date"' + (taskQueueState.due === 'no-date' ? ' selected' : '') + '>No due date</option></select></div><div class="field"><label class="client-desk-label" for="taskQueueSort">Sort by</label><select id="taskQueueSort" data-task-filter="sort"><option value="due"' + (taskQueueState.sort === 'due' ? ' selected' : '') + '>Soonest due</option><option value="updated"' + (taskQueueState.sort === 'updated' ? ' selected' : '') + '>Recently updated</option><option value="title"' + (taskQueueState.sort === 'title' ? ' selected' : '') + '>Task name</option></select></div><button class="btn ghost" type="button" data-action="reset-task-filters">Reset filters</button></div>';
+  }
+
+  function renderOwnerTaskQueueResults() {
+    var matches = filteredOwnerTasks();
+    var pageCount = Math.max(1, Math.ceil(matches.length / portalListPageSize));
+    taskQueueState.page = Math.min(Math.max(taskQueueState.page, 1), pageCount);
+    var start = (taskQueueState.page - 1) * portalListPageSize;
+    var visible = matches.slice(start, start + portalListPageSize);
+    var content = visible.map(function (step) {
+      var project = projectCache.find(function (item) { return item.id === step.project_id; });
+      var due = step.due_at ? new Date(step.due_at) : null;
+      var dueDay = due && !Number.isNaN(due.getTime()) ? new Date(due.getFullYear(), due.getMonth(), due.getDate()) : null;
+      var today = new Date();
+      today.setHours(0, 0, 0, 0);
+      var dueTone = dueDay && step.status !== 'done' && dueDay < today ? ' is-overdue' : dueDay && step.status !== 'done' && dueDay.getTime() === today.getTime() ? ' is-due-today' : '';
+      var dueLabel = dueTone.indexOf('is-overdue') !== -1 ? 'Overdue · ' + dateLabel(step.due_at)
+        : dueTone.indexOf('is-due-today') !== -1 ? 'Due today · ' + dateLabel(step.due_at) : dateLabel(step.due_at);
+      var projectLabel = project ? project.title : 'Project unavailable';
+      var projectLinks = project
+        ? '<div class="client-desk-work-item-actions"><a class="btn ghost" href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="steps">Manage task</a><a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="messages">Open project messages</a></div>'
+        : '';
+      var statusControl = '<label class="client-desk-queue-status-control"><span class="client-desk-label">Update status</span><select id="queue-status-' + escapeHtml(step.id) + '" data-action="step-status" data-step="' + escapeHtml(step.id) + '" data-current-status="' + escapeHtml(step.status) + '">' + stepStatuses.map(function (entry) {
+        return '<option value="' + entry[0] + '"' + (entry[0] === step.status ? ' selected' : '') + '>' + escapeHtml(entry[1]) + '</option>';
+      }).join('') + '</select></label>';
+      return '<article class="client-desk-work-item' + dueTone + '" data-status="' + escapeHtml(step.status) + '"><div class="client-desk-work-item-heading"><div><h3>' + escapeHtml(step.title) + '</h3><p>' + escapeHtml(projectLabel) + (project && project.reference ? ' · ' + escapeHtml(project.reference) : '') + '</p></div><span class="client-desk-status" data-status="' + escapeHtml(step.status) + '">' + escapeHtml(stepStatusLabel(step.status)) + '</span></div><div class="client-desk-work-item-meta"><span><strong>Assigned:</strong> ' + escapeHtml(taskQueueAssignee(step)) + '</span><span class="client-desk-task-due' + dueTone + '"><strong>Due:</strong> ' + escapeHtml(dueLabel) + '</span>' + (project && project.next_action ? '<span><strong>Project next step:</strong> ' + escapeHtml(project.next_action) + '</span>' : '') + '</div><div class="client-desk-work-item-footer">' + statusControl + projectLinks + '</div></article>';
+    }).join('');
+    if (!content) content = '<div class="client-desk-empty"><h3>No tasks match these filters</h3><p>Try another status, team member, due date, or search term.</p></div>';
+    var range = matches.length ? (start + 1) + '-' + Math.min(start + portalListPageSize, matches.length) : '0';
+    return '<div class="client-desk-list-summary" role="status">Showing ' + range + ' of ' + matches.length + ' matching tasks (' + (relatedData.steps || []).length + ' total)</div>' + content + renderListPagination(taskQueueState.page, pageCount, 'task-page', 'Task queue');
+  }
+
+  function renderOwnerTaskQueue() {
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Work management</p><h2>Task Queue</h2><p class="client-desk-footnote">Find work by project, owner, status, or due date. Update task status here and open the project to change assignments or coordinate with the team.</p></div></div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + renderOwnerTaskQueueFilters() + '<div id="clientDeskTaskResults">' + renderOwnerTaskQueueResults() + '</div>';
+  }
+
+  function refreshProjectPipelineResults() {
+    var results = portalRoot && portalRoot.querySelector('#clientDeskProjectResults');
+    if (results) results.innerHTML = renderProjectPipelineResults();
+  }
+
+  function refreshOwnerTaskQueueResults() {
+    var results = portalRoot && portalRoot.querySelector('#clientDeskTaskResults');
+    if (results) results.innerHTML = renderOwnerTaskQueueResults();
+  }
+
+  function refreshTeamDirectoryResults() {
+    var results = portalRoot && portalRoot.querySelector('#clientDeskTeamResults');
+    if (results) results.innerHTML = renderTeamDirectoryResults();
   }
 
   function renderFreelancerTaskList() {
@@ -1127,13 +1346,35 @@
       (activeProfile.role === 'owner' || freelancer ? '<details class="client-desk-project-section" data-ui-state="project-' + escapeHtml(project.id) + '-management"><summary>Project Management</summary>' + renderOwnerTools(project) + renderFreelancerTools(project) + '</details>' : '') + '</div></details>';
   }
 
+  function filteredTeamProfiles() {
+    var query = teamDirectoryState.query.trim().toLowerCase();
+    return (relatedData.profiles || []).filter(function (profile) {
+      if (profile.role !== 'customer' && profile.role !== 'freelancer') return false;
+      if (teamDirectoryState.role !== 'all' && profile.role !== teamDirectoryState.role) return false;
+      return !query || ((profile.display_name || '') + ' ' + (profile.email || '') + ' ' + profile.role).toLowerCase().indexOf(query) !== -1;
+    }).sort(function (left, right) {
+      return (left.role === right.role ? 0 : left.role === 'freelancer' ? -1 : 1)
+        || String(left.display_name || left.email).localeCompare(String(right.display_name || right.email));
+    });
+  }
+
+  function renderTeamDirectoryResults() {
+    var profiles = filteredTeamProfiles();
+    var pageCount = Math.max(1, Math.ceil(profiles.length / portalListPageSize));
+    teamDirectoryState.page = Math.min(Math.max(teamDirectoryState.page, 1), pageCount);
+    var start = (teamDirectoryState.page - 1) * portalListPageSize;
+    var visible = profiles.slice(start, start + portalListPageSize);
+    var forms = visible.map(function (profile) {
+      return '<form class="client-desk-account-role" data-action="freelancer-role"><div><strong>' + escapeHtml(profile.display_name || profile.email) + '</strong><span class="client-desk-footnote">' + escapeHtml(profile.email) + '</span></div><label class="client-desk-label" for="role-' + escapeHtml(profile.id) + '">Portal access</label><select id="role-' + escapeHtml(profile.id) + '" name="role"><option value="customer" ' + (profile.role === 'customer' ? 'selected' : '') + '>Client</option><option value="freelancer" ' + (profile.role === 'freelancer' ? 'selected' : '') + '>Staff</option></select><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><button class="btn ghost" type="submit">Save access</button></form>';
+    }).join('');
+    if (!forms) forms = '<p class="client-desk-empty">No accounts match this search and filter.</p>';
+    var range = profiles.length ? (start + 1) + '-' + Math.min(start + portalListPageSize, profiles.length) : '0';
+    return '<div class="client-desk-list-summary" role="status">Showing ' + range + ' of ' + profiles.length + ' matching accounts (' + (relatedData.profiles || []).filter(function (profile) { return profile.role === 'customer' || profile.role === 'freelancer'; }).length + ' total)</div>' + forms + renderListPagination(teamDirectoryState.page, pageCount, 'team-page', 'Team directory');
+  }
+
   function renderFreelancerAccounts() {
     if (activeProfile.role !== 'owner') return '';
-    var profiles = (relatedData.profiles || []).filter(function (profile) { return profile.role === 'customer' || profile.role === 'freelancer'; });
-    return '<section class="client-desk-card" id="clientDeskTeam" data-portal-section="team"><h3>Staff Access</h3><p class="client-desk-footnote">Set a registered account as Staff, or return it to Client access. Staff can view only projects assigned to them.</p>' +
-      (profiles.length ? profiles.map(function (profile) {
-        return '<form class="client-desk-account-role" data-action="freelancer-role"><div><strong>' + escapeHtml(profile.display_name || profile.email) + '</strong><span class="client-desk-footnote">' + escapeHtml(profile.email) + '</span></div><label class="client-desk-label" for="role-' + escapeHtml(profile.id) + '">Portal access</label><select id="role-' + escapeHtml(profile.id) + '" name="role"><option value="customer" ' + (profile.role === 'customer' ? 'selected' : '') + '>Client</option><option value="freelancer" ' + (profile.role === 'freelancer' ? 'selected' : '') + '>Staff</option></select><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><button class="btn ghost" type="submit">Save access</button></form>';
-      }).join('') : '<p class="client-desk-footnote">No staff accounts are available yet.</p>') + '</section>';
+    return '<section class="client-desk-card" id="clientDeskTeam" data-portal-section="team"><h3>Staff and Client Access</h3><p class="client-desk-footnote">Search accounts or filter by role. Staff can view only projects assigned to them.</p><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div class="client-desk-filter-panel client-desk-team-filter"><div class="field"><label class="client-desk-label" for="teamRoleFilter">Account type</label><select id="teamRoleFilter" data-team-filter="role"><option value="all">All accounts</option><option value="freelancer"' + (teamDirectoryState.role === 'freelancer' ? ' selected' : '') + '>Staff only</option><option value="customer"' + (teamDirectoryState.role === 'customer' ? ' selected' : '') + '>Clients only</option></select></div><button class="btn ghost" type="button" data-action="reset-team-filters">Reset filters</button></div><div id="clientDeskTeamResults">' + renderTeamDirectoryResults() + '</div></section>';
   }
 
   function renderAccountDeletion() {
@@ -1442,29 +1683,82 @@
     return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Business performance</p><h2>Analytics &amp; Reports</h2><p class="client-desk-footnote">Figures are calculated from current project, invoice, quote, and account records. Revenue is not attributed to individual employees.</p></div></div><div class="client-desk-summary-strip"><div><span>Client Accounts</span><strong>' + customers.length + '</strong></div><div><span>New Clients (30 Days)</span><strong>' + newCustomers + '</strong></div><div><span>Tasks Completed This Week</span><strong>' + weeklyCompletions + '</strong></div><div><span>Active Projects</span><strong>' + projectCache.filter(function (project) { return ['complete', 'paused'].indexOf(project.status) === -1; }).length + '</strong></div></div><div class="client-desk-summary-strip"><div><span>Payments Received</span><strong>' + escapeHtml(formatCurrencyTotals(paidTotal)) + '</strong></div><div><span>Outstanding Invoices</span><strong>' + escapeHtml(formatCurrencyTotals(outstandingTotal)) + '</strong></div><div><span>Overdue Invoices</span><strong>' + overdueInvoices + '</strong></div><div><span>Quote Acceptance</span><strong>' + (quoteAcceptance == null ? 'Not available' : quoteAcceptance + '%') + '</strong></div></div><section class="client-desk-card"><h3>Suggested Actions</h3><ul>' + suggestions.map(function (suggestion) { return '<li>' + escapeHtml(suggestion) + '</li>'; }).join('') + '</ul></section>' + staffRows + '<section class="client-desk-card"><h3>Employee Payment Queries</h3><p class="client-desk-footnote">' + unresolvedDisputes + ' unresolved ' + (unresolvedDisputes === 1 ? 'query' : 'queries') + '. Review each claim and record a written decision.</p>' + renderPaymentDisputes(true) + '</section>';
   }
 
+  function renderPipelineStatusOverview() {
+    var pipelineStatuses = statuses.filter(function (status) { return status[0] !== 'complete'; });
+    var activeCount = projectCache.filter(function (project) { return project.status !== 'complete' && project.status !== 'paused'; }).length;
+    return '<details class="client-desk-pipeline-overview" data-ui-state="dashboard-pipeline"><summary><span><strong>Project Pipeline</strong><small>' + activeCount + ' active projects / ' + projectCache.length + ' total</small></span><span class="client-desk-pipeline-toggle"><span class="is-collapsed">View stages</span><span class="is-expanded">Hide stages</span></span></summary><div class="client-desk-pipeline-content"><p class="client-desk-footnote">Select a stage to open its filtered project list.</p><div class="client-desk-pipeline-stages">' + pipelineStatuses.map(function (status) {
+      var count = projectCache.filter(function (project) { return project.status === status[0]; }).length;
+      return '<a class="client-desk-pipeline-stage" data-status="' + escapeHtml(status[0]) + '" href="#portal-projects" data-portal-page="projects" data-project-status="' + escapeHtml(status[0]) + '"><span>' + escapeHtml(status[1]) + '</span><strong>' + count + '</strong></a>';
+    }).join('') + '<a class="client-desk-pipeline-stage is-complete" data-status="complete" href="#portal-projects" data-portal-page="projects" data-project-status="complete"><span>Completed</span><strong>' + projectCache.filter(function (project) { return project.status === 'complete'; }).length + '</strong></a><a class="client-desk-pipeline-open" href="#portal-projects" data-portal-page="projects">Open full project list</a></div></div></details>';
+  }
+
+  function renderOwnerWorkloadWidget() {
+    var start = new Date();
+    start.setHours(0, 0, 0, 0);
+    var countsByStaff = Object.create(null);
+    (relatedData.steps || []).forEach(function (step) {
+      if (!step.owner_id || step.status === 'done') return;
+      if (!countsByStaff[step.owner_id]) countsByStaff[step.owner_id] = { tasks: 0, overdue: 0 };
+      countsByStaff[step.owner_id].tasks++;
+      if (step.due_at) {
+        var due = new Date(step.due_at);
+        due.setHours(0, 0, 0, 0);
+        if (!Number.isNaN(due.getTime()) && due < start) countsByStaff[step.owner_id].overdue++;
+      }
+    });
+    var staffWorkload = (relatedData.freelancers || []).map(function (person) {
+      var workload = countsByStaff[person.id] || { tasks: 0, overdue: 0 };
+      return { person: person, tasks: workload.tasks, overdue: workload.overdue };
+    }).sort(function (left, right) { return right.tasks - left.tasks || left.overdue - right.overdue; });
+    var maxTasks = staffWorkload.reduce(function (max, entry) { return Math.max(max, entry.tasks); }, 1);
+    var rows = staffWorkload.slice(0, 5).map(function (entry) {
+      var name = entry.person.display_name || entry.person.email;
+      var width = Math.round(entry.tasks / maxTasks * 100);
+      return '<a class="client-desk-workload-row" href="#portal-tasks" data-portal-page="tasks" data-task-assignee="' + escapeHtml(entry.person.id) + '" aria-label="' + escapeHtml(name + ': ' + entry.tasks + ' open tasks, ' + entry.overdue + ' overdue') + '"><span class="client-desk-workload-person"><strong>' + escapeHtml(name) + '</strong><small>' + entry.tasks + ' open' + (entry.overdue ? ' · ' + entry.overdue + ' overdue' : '') + '</small></span><span class="client-desk-workload-track" role="img" aria-label="' + width + '% relative workload"><span style="width:' + width + '%"></span></span></a>';
+    }).join('');
+    var unassigned = (relatedData.steps || []).filter(function (step) { return !step.owner_id && step.status !== 'done'; }).length;
+    var list = rows || '<p class="client-desk-footnote">No staff accounts are available yet.</p>';
+    var unassignedLink = '<a class="client-desk-workload-unassigned" href="#portal-tasks" data-portal-page="tasks" data-task-assignee="unassigned"><span>Unassigned work</span><strong>' + unassigned + '</strong></a>';
+    return '<section class="client-desk-dashboard-widget client-desk-team-workload" data-dashboard-widget="team-workload"><div class="client-desk-section-head"><div><h2>Team Workload</h2><p class="client-desk-footnote">Open tasks by staff member, with overdue work called out.</p></div><a href="#portal-team" data-portal-page="team">Manage team</a></div>' + list + unassignedLink + '</section>';
+  }
+
   function renderOwnerProgressSnapshot() {
     var today = new Date();
     today.setHours(0, 0, 0, 0);
-    var moved = (relatedData.events || []).filter(function (event) {
-    return new Date(event.created_at) >= today && projectCache.some(function (project) { return project.id === event.project_id; });
-    }).slice(-3).reverse();
+    var projectById = Object.create(null);
+    projectCache.forEach(function (project) { projectById[project.id] = project; });
+    var recentEvents = (relatedData.events || []).filter(function (event) {
+      return new Date(event.created_at) >= today && projectById[event.project_id];
+    });
+    var moved = recentEvents.slice(-3).reverse();
     var movedMarkup = moved.length
-    ? '<ul>' + moved.map(function (event) {
-      var project = projectCache.find(function (item) { return item.id === event.project_id; });
-      return project ? '<li><strong>' + escapeHtml(project.title) + '</strong> ' + escapeHtml(event.title) + '</li>' : '';
-    }).join('') + '</ul>'
-    : '<p class="client-desk-footnote">No project updates recorded today.</p>';
-    var stalled = projectCache.filter(function (project) { return projectIsStalled(project); }).slice(0, 5);
+      ? '<ul>' + moved.map(function (event) {
+        var project = projectById[event.project_id];
+        return project ? '<li><strong>' + escapeHtml(project.title) + '</strong> ' + escapeHtml(event.title) + '</li>' : '';
+      }).join('') + '</ul>'
+      : '<p class="client-desk-footnote">No project updates recorded today.</p>';
+    var lastMovementByProject = Object.create(null);
+    (relatedData.events || []).forEach(function (event) {
+      var timestamp = new Date(event.created_at).getTime();
+      if (projectById[event.project_id] && (!lastMovementByProject[event.project_id] || timestamp > lastMovementByProject[event.project_id])) {
+        lastMovementByProject[event.project_id] = timestamp;
+      }
+    });
+    var stalledThreshold = Date.now() - 5 * 86400000;
+    var stalled = projectCache.filter(function (project) {
+      var movedAt = lastMovementByProject[project.id] || new Date(project.updated_at).getTime();
+      return !Number.isNaN(movedAt) && movedAt <= stalledThreshold;
+    }).slice(0, 5);
     var stalledMarkup = stalled.length
-    ? '<ul>' + stalled.map(function (project) {
-      var nextStep = (relatedData.steps || []).find(function (step) { return step.project_id === project.id && step.status !== 'done' && step.owner_id; });
-      var assignee = nextStep && (relatedData.teamDirectory || []).find(function (person) { return person.id === nextStep.owner_id; });
-      var nudge = assignee
-        ? '<a href="#portal-communication" data-portal-page="communication" data-open-conversation="' + escapeHtml(assignee.id) + '" data-team-draft="' + escapeHtml('Hi ' + (assignee.display_name || 'there') + ', could you share a brief update on ' + project.title + ' when convenient?') + '">Nudge assignee</a>'
-        : '<a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '">Review project</a>';
-      return '<li><span><strong>' + escapeHtml(project.title) + '</strong> · No update in 5 days</span>' + nudge + '</li>';
-    }).join('') + '</ul>'
-    : '<p class="client-desk-footnote">No projects are currently stalled.</p>';
+      ? '<ul>' + stalled.map(function (project) {
+        var nextStep = (relatedData.steps || []).find(function (step) { return step.project_id === project.id && step.status !== 'done' && step.owner_id; });
+        var assignee = nextStep && (relatedData.teamDirectory || []).find(function (person) { return person.id === nextStep.owner_id; });
+        var nudge = assignee
+          ? '<a href="#portal-communication" data-portal-page="communication" data-open-conversation="' + escapeHtml(assignee.id) + '" data-team-draft="' + escapeHtml('Hi ' + (assignee.display_name || 'there') + ', could you share a brief update on ' + project.title + ' when convenient?') + '">Nudge assignee</a>'
+          : '<a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '">Review project</a>';
+        return '<li><span><strong>' + escapeHtml(project.title) + '</strong> · No update in 5 days</span>' + nudge + '</li>';
+      }).join('') + '</ul>'
+      : '<p class="client-desk-footnote">No projects are currently stalled.</p>';
     return '<section class="client-desk-owner-progress"><div><h2>Moved Today</h2>' + movedMarkup + '</div><div><h2>Stalled</h2>' + stalledMarkup + '</div></section>';
   }
 
@@ -1477,34 +1771,33 @@
     });
     var owner = activeProfile.role === 'owner';
     var freelancer = activeProfile.role === 'freelancer';
-    var emptyHeading = owner ? 'No Projects Require Review' : freelancer ? 'No Projects Assigned' : 'No Active Projects';
-    var emptyMessage = owner ? 'New client requests will appear here for review.' : freelancer ? 'Projects assigned to you will appear here.' : 'Submit a project request to begin a conversation with FixerCtrl.';
+    var onDashboard = currentPortalPage === 'dashboard';
     var displayName = activeProfile.display_name || activeProfile.email || 'Client';
-    var attention = renderAttentionPanel();
-    var clientWidget = !owner && !freelancer
-      ? '<section class="client-desk-dashboard-widget" data-dashboard-widget="project-progress"><div class="client-desk-section-head"><h2>Project Progress</h2><a href="#portal-projects" data-portal-page="projects">View Projects</a></div>' + (projectCache.length ? projectCache.slice(0, 1).map(function (project) {
-        return '<p><strong>' + escapeHtml(project.title) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(currentProjectStage(project.id) ? 'Your project is in ' + stageDisplayName(currentProjectStage(project.id)) + '.' : 'Your project stages are complete.') + '</p><a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="deliverables">View project tracker</a>';
-      }).join('') : '<p class="client-desk-footnote">Your project updates will appear here.</p>') + '</section>'
+    var attention = onDashboard ? renderAttentionPanel() : '';
+    var clientWidget = onDashboard && !owner && !freelancer
+      ? '<section class="client-desk-dashboard-widget" data-dashboard-widget="project-progress"><div class="client-desk-section-head"><h2>Project snapshot</h2><a href="#portal-projects" data-portal-page="projects">All projects</a></div>' + (projectCache.length ? projectCache.slice(0, 1).map(function (project) {
+        var latestProjectEvent = projectEvents(project.id).slice().sort(function (left, right) {
+          return new Date(right.created_at) - new Date(left.created_at);
+        })[0];
+        var stages = projectStages(project.id);
+        var currentStage = currentProjectStage(project.id);
+        var stageMessage = currentStage ? 'Current stage: ' + stageDisplayName(currentStage)
+          : stages.length ? 'All project stages are complete.' : 'Project stages have not been added yet.';
+        return '<p><strong>' + escapeHtml(project.title) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(stageMessage) + '</p>' +
+          (latestProjectEvent ? '<p class="client-desk-footnote"><strong>Latest update:</strong> ' + escapeHtml(clientEventTitle(latestProjectEvent)) + ' / ' + escapeHtml(dateLabel(latestProjectEvent.created_at)) + '</p>' : '<p class="client-desk-footnote">Updates will appear here as work progresses.</p>') +
+          '<a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="deliverables">Open project tracker</a>';
+      }).join('') : '<p class="client-desk-footnote">No active projects yet. Use New project request to get started.</p>') + '</section>'
       : '';
-    var latestEvent = notificationEvents().find(function (event) {
-      return activeProfile.role !== 'customer' || event.visible_to_customer !== false;
-    });
-    var latestProject = latestEvent && projectCache.find(function (project) { return project.id === latestEvent.project_id; });
-    var clientUpdates = !owner && !freelancer
-      ? '<section class="client-desk-dashboard-widget" data-dashboard-widget="latest-update"><h2>Latest Update</h2>' + (latestEvent && latestProject ? '<p><strong>' + escapeHtml(clientEventTitle(latestEvent)) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(latestProject.title) + ' / ' + escapeHtml(dateLabel(latestEvent.created_at)) + '</p><a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(latestProject.id) + '" data-open-section="deliverables">View project tracker</a>' : '<p class="client-desk-footnote">Project updates will appear here.</p>') + '</section>'
-      : '';
-    var staffWidget = freelancer
+    var staffWidget = onDashboard && freelancer
       ? '<section class="client-desk-dashboard-widget" data-dashboard-widget="today-tasks"><div class="client-desk-section-head"><h2>Today’s Tasks</h2><a href="#portal-tasks" data-portal-page="tasks">View Tasks</a></div><p>' + (relatedData.steps || []).filter(function (step) { return step.owner_id === activeProfile.id && step.status !== 'done' && step.due_at && new Date(step.due_at).toDateString() === new Date().toDateString(); }).length + ' tasks due today</p><p class="client-desk-footnote">Assigned tasks are listed in My Tasks.</p></section>' +
         '<section class="client-desk-dashboard-widget" data-dashboard-widget="deadlines-week"><h2>Deadlines This Week</h2><p>' + (relatedData.steps || []).filter(function (step) {
           if (step.owner_id !== activeProfile.id || step.status === 'done' || !step.due_at) return false;
           var days = (new Date(step.due_at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000;
           return days >= 0 && days < 7;
-        }).length + ' assigned tasks</p></section>' +
-        '<section class="client-desk-dashboard-widget" data-dashboard-widget="earnings-period"><h2>Earnings This Period</h2><p class="client-desk-footnote">Earnings are not available in the portal yet.</p></section>'
+        }).length + ' assigned tasks</p></section>'
       : '';
-    var ownerWidget = owner
-      ? renderOwnerProgressSnapshot() + '<section class="client-desk-dashboard-widget" data-dashboard-widget="invoice-overview"><h2>Invoice Overview</h2><p>' + (relatedData.invoices || []).filter(function (invoice) { return ['sent', 'overdue'].indexOf(invoice.status) !== -1; }).length + ' invoices awaiting payment</p><p class="client-desk-footnote">Expense and cash-flow data are not available in the portal yet.</p></section>' +
-        '<section class="client-desk-dashboard-widget" data-dashboard-widget="team-workload"><div class="client-desk-section-head"><h2>Team Workload</h2><a href="#portal-team" data-portal-page="team">View Team</a></div><p>' + (relatedData.teamAssignments || []).length + ' project assignments</p></section>'
+    var ownerWidget = onDashboard && owner
+      ? renderOwnerProgressSnapshot() + renderPipelineStatusOverview() + '<section class="client-desk-dashboard-widget" data-dashboard-widget="invoice-overview"><div class="client-desk-section-head"><h2>Invoice Overview</h2><a href="#portal-finance" data-portal-page="finance">Open finance</a></div><p>' + (relatedData.invoices || []).filter(function (invoice) { return ['sent', 'overdue'].indexOf(invoice.status) !== -1; }).length + ' invoices awaiting payment</p><p class="client-desk-footnote">Expense and cash-flow data are not available in the portal yet.</p></section>' + renderOwnerWorkloadWidget()
       : '';
     var clientTools = !owner && !freelancer
       ? renderAccountDeletion()
@@ -1514,21 +1807,28 @@
       : !owner
         ? '<details class="client-desk-dashboard-tools"><summary>Service Price Guide</summary><ul><li>Landing page: R1,500–R3,000</li><li>Up to five website pages: R3,500–R7,500</li><li>Website updates: R250 per hour</li><li>Setup: from R500</li><li>Features: from R800</li></ul><p class="client-desk-footnote">IT and security work is quoted after review. These prices are estimates, not a quote. <a href="#/freelancer">View service details</a></p></details>'
         : '';
-    var dashboardContent = '<div class="client-desk-dashboard-heading"><div><h2>Welcome back, ' + escapeHtml(displayName) + '</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.email) + '</p></div><button class="btn ghost" type="button" data-action="refresh" aria-label="Refresh workspace" title="Refresh workspace">Refresh</button></div>' +
-      attention + renderSummaryStrip() + '<div class="client-desk-dashboard-widgets">' + clientWidget + clientUpdates + staffWidget + ownerWidget + '</div>' +
-      (freelancer ? '<a class="btn" href="#portal-tasks" data-portal-page="tasks">Open My Tasks</a>' : owner ? '<a class="btn" href="#portal-projects" data-portal-page="projects">Review Projects</a>' : '<button class="btn" type="button" data-action="new-request">Submit Project Request</button><div class="client-desk-dashboard-tools">' + buildRequestForm() + '</div>') +
-      '<p class="client-desk-form-status" data-portal-status aria-live="polite"></p>';
-    var projectList = owner
-      ? projectCache.slice().sort(function (left, right) {
-        var attention = function (project) { return projectIsStalled(project) || ['received', 'awaiting_approval', 'awaiting_customer'].indexOf(project.status) !== -1; };
-        return Number(attention(right)) - Number(attention(left)) || new Date(right.updated_at) - new Date(left.updated_at);
-      })
-      : projectCache;
-    var projectPageContent = freelancer
-      ? renderFreelancerTaskList()
-      : '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Review incoming requests and keep each client informed.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (!owner ? '<button class="btn" type="button" data-action="new-request">Submit Project Request</button>' : '') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div id="clientDeskProjects">' + (projectList.length ? projectList.map(renderProject).join('') : '<div class="client-desk-empty"><h3>' + emptyHeading + '</h3><p>' + emptyMessage + '</p></div>') + '</div><p class="client-desk-search-empty" data-portal-search-empty hidden>No matching projects. Try another search.</p>';
+    var primaryAction = freelancer
+      ? '<a class="btn" href="#portal-tasks" data-portal-page="tasks">View my tasks</a>'
+      : owner
+        ? '<a class="btn" href="#portal-projects" data-portal-page="projects">Review projects</a><a class="btn ghost" href="#portal-tasks" data-portal-page="tasks">Open task queue</a>'
+        : '<button class="btn" type="button" data-action="new-request">New project request</button>';
+    var requestPanel = onDashboard && !owner && !freelancer
+      ? '<div class="client-desk-dashboard-tools">' + buildRequestForm() + '</div>'
+      : '';
+    var dashboardDescription = owner ? 'Projects, team, and items to review.'
+      : freelancer ? 'Your assignments and due dates.'
+        : 'Your projects, updates, and next steps.';
+    var dashboardContent = onDashboard
+      ? '<div class="client-desk-dashboard-heading"><div><h2>Welcome back, ' + escapeHtml(displayName) + '</h2><p class="client-desk-footnote">' + dashboardDescription + '</p></div><div class="client-desk-dashboard-actions">' + primaryAction + '<button class="btn ghost" type="button" data-action="refresh" aria-label="Refresh workspace" title="Refresh workspace">Refresh</button></div></div>' +
+        attention + requestPanel + renderSummaryStrip() + '<div class="client-desk-dashboard-widgets">' + clientWidget + staffWidget + ownerWidget + '</div>' +
+        '<p class="client-desk-form-status" data-portal-status aria-live="polite"></p>'
+      : '';
+    var projectPageContent = currentPortalPage === 'projects'
+      ? '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Search, filter, and prioritize projects across your pipeline.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (!owner ? '<button class="btn" type="button" data-action="new-request">New project request</button>' : '') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + (!owner ? '<div class="client-desk-dashboard-tools">' + buildRequestForm() + '</div>' : '') + renderProjectPipelineFilters() + '<div id="clientDeskProjectResults">' + renderProjectPipelineResults() + '</div>'
+      : currentPortalPage === 'tasks' && freelancer ? renderFreelancerTaskList() : '';
     var pageContent = dashboardContent;
-    if (currentPortalPage === 'projects' || currentPortalPage === 'tasks') pageContent = projectPageContent;
+    if (currentPortalPage === 'tasks' && owner) pageContent = renderOwnerTaskQueue();
+    else if (currentPortalPage === 'projects' || currentPortalPage === 'tasks') pageContent = projectPageContent;
     else if (currentPortalPage === 'communication') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Staff workspace</p><h2>Team Communication</h2><p class="client-desk-footnote">Coordinate work in the group channel or continue a private conversation with a colleague.</p></div></div>' + renderTeamCommunication();
     else if (currentPortalPage === 'calendar') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Delivery schedule</p><h2>Calendar</h2><p class="client-desk-footnote">Due dates from scheduled project steps, in one place.</p></div></div>' + renderCalendar();
     else if (currentPortalPage === 'team' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">People and access</p><h2>Team Management</h2><p class="client-desk-footnote">Manage staff portal access and assign people to project teams.</p></div></div>' + renderFreelancerAccounts() + '<p><a href="#portal-communication" data-portal-page="communication">Open Team Communication</a></p>';
@@ -1897,7 +2197,31 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'edit-announcement') {
+      if (action === 'project-page') {
+        projectPipelineState.page = Number(target.dataset.page) || 1;
+        refreshProjectPipelineResults();
+      } else if (action === 'task-page') {
+        taskQueueState.page = Number(target.dataset.page) || 1;
+        refreshOwnerTaskQueueResults();
+      } else if (action === 'team-page') {
+        teamDirectoryState.page = Number(target.dataset.page) || 1;
+        refreshTeamDirectoryResults();
+      } else if (action === 'reset-project-filters') {
+        projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
+        var projectSearch = portalRoot.querySelector('[data-portal-search]');
+        if (projectSearch) projectSearch.value = '';
+        renderDashboard();
+      } else if (action === 'reset-task-filters') {
+        taskQueueState = { query: '', status: 'open', assignee: 'all', due: 'all', sort: 'due', page: 1 };
+        var taskSearch = portalRoot.querySelector('[data-portal-search]');
+        if (taskSearch) taskSearch.value = '';
+        renderDashboard();
+      } else if (action === 'reset-team-filters') {
+        teamDirectoryState = { query: '', role: 'all', page: 1 };
+        var directorySearch = portalRoot.querySelector('[data-portal-search]');
+        if (directorySearch) directorySearch.value = '';
+        renderDashboard();
+      } else if (action === 'edit-announcement') {
         if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
         var announcement = (relatedData.announcements || []).find(function (item) { return item.id === target.dataset.announcement; });
         var announcementForm = portalRoot.querySelector('form[data-action="announcement"]');
@@ -2238,9 +2562,34 @@
     }
     currentPortalPage = link.dataset.portalPage;
     currentPortalSection = portalPageTitle(currentPortalPage);
+    if (link.dataset.projectStatus) {
+      projectPipelineState = {
+        query: '',
+        status: statuses.some(function (status) { return status[0] === link.dataset.projectStatus; }) ? link.dataset.projectStatus : 'all',
+        category: 'all',
+        assignee: 'all',
+        sort: 'attention',
+        page: 1
+      };
+    }
+    if (link.dataset.taskStatus || link.dataset.taskAssignee || link.dataset.taskDue) {
+      taskQueueState = {
+        query: '',
+        status: link.dataset.taskStatus || 'open',
+        assignee: link.dataset.taskAssignee || 'all',
+        due: link.dataset.taskDue || 'all',
+        sort: 'due',
+        page: 1
+      };
+    }
     pendingProjectOpen = link.dataset.openProject || '';
     pendingProjectSection = link.dataset.openSection || '';
     pendingProjectStep = link.dataset.openStep || '';
+    if (pendingProjectOpen && currentPortalPage === 'projects') {
+      projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
+      var targetProjectIndex = filteredPipelineProjects().findIndex(function (project) { return project.id === pendingProjectOpen; });
+      if (targetProjectIndex >= 0) projectPipelineState.page = Math.floor(targetProjectIndex / portalListPageSize) + 1;
+    }
     pendingTeamMessageOpen = link.dataset.openTeamMessage || '';
     teamChatMobileOpen = false;
     if (pendingTeamMessageOpen) {
@@ -2333,6 +2682,24 @@
     var input = event.target.closest('[data-portal-search]');
     if (!input) return;
     var query = input.value.trim().toLowerCase();
+    if (currentPortalPage === 'projects') {
+      projectPipelineState.query = input.value;
+      projectPipelineState.page = 1;
+      refreshProjectPipelineResults();
+      return;
+    }
+    if (currentPortalPage === 'tasks' && activeProfile.role === 'owner') {
+      taskQueueState.query = input.value;
+      taskQueueState.page = 1;
+      refreshOwnerTaskQueueResults();
+      return;
+    }
+    if (currentPortalPage === 'team' && activeProfile.role === 'owner') {
+      teamDirectoryState.query = input.value;
+      teamDirectoryState.page = 1;
+      refreshTeamDirectoryResults();
+      return;
+    }
     if (currentPortalPage === 'tasks') {
       var tasks = portalRoot.querySelectorAll('.client-desk-staff-task');
       var visibleTasks = 0;
@@ -2464,6 +2831,27 @@
   }
 
   async function handleChange(event) {
+    var projectFilter = event.target.closest('[data-project-filter]');
+    if (projectFilter) {
+      projectPipelineState[projectFilter.dataset.projectFilter] = projectFilter.value;
+      projectPipelineState.page = 1;
+      refreshProjectPipelineResults();
+      return;
+    }
+    var taskFilter = event.target.closest('[data-task-filter]');
+    if (taskFilter) {
+      taskQueueState[taskFilter.dataset.taskFilter] = taskFilter.value;
+      taskQueueState.page = 1;
+      refreshOwnerTaskQueueResults();
+      return;
+    }
+    var teamFilter = event.target.closest('[data-team-filter]');
+    if (teamFilter) {
+      teamDirectoryState[teamFilter.dataset.teamFilter] = teamFilter.value;
+      teamDirectoryState.page = 1;
+      refreshTeamDirectoryResults();
+      return;
+    }
     var widgetToggle = event.target.closest('[data-action="dashboard-widget-toggle"]');
     if (widgetToggle) {
       var hiddenIndex = dashboardPreferences.hidden.indexOf(widgetToggle.dataset.widget);
@@ -2510,6 +2898,9 @@
       activeProfile = null;
       currentPortalPage = 'dashboard';
       selectedTeamConversation = 'group';
+      projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
+      taskQueueState = { query: '', status: 'open', assignee: 'all', due: 'all', sort: 'due', page: 1 };
+      teamDirectoryState = { query: '', role: 'all', page: 1 };
       notificationStorageKey = '';
       notificationState = { read: [], archived: [], showEarlier: false, showAll: false };
       renderSignIn();
@@ -2741,7 +3132,7 @@
             '<button class="site-welcome-theme" type="button" data-welcome-theme="dark" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-dark" aria-hidden="true"></span><span><strong>Dark mode</strong><small>Low light, high contrast</small></span></button>' +
             '<button class="site-welcome-theme" type="button" data-welcome-theme="light" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-light" aria-hidden="true"></span><span><strong>Light mode</strong><small>Warm, easy-to-read tones</small></span></button>' +
           '</div>' +
-          '<div class="site-welcome-actions"><button class="btn" type="button" data-welcome-close>Start exploring</button><a class="btn ghost" href="#/terms" data-welcome-close-link>Privacy briefing</a></div>' +
+          '<div class="site-welcome-actions"><button class="site-welcome-action site-welcome-action-primary" type="button" data-welcome-close>Start exploring</button><a class="site-welcome-action site-welcome-action-secondary" href="#/terms" data-welcome-close-link>Privacy briefing</a></div>' +
           '<p class="site-welcome-footnote">No sign-in required. Change your theme any time from the site header.</p>' +
         '</div>' +
       '</div>';
