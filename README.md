@@ -1,6 +1,6 @@
 # FixerCtrl website
 
-This repository contains the FixerCtrl public website, built as a static HTML page with its images in `assets/`. It also contains a Client Portal frontend and Supabase backend for private project tracking, stage/step progress, staff-managed site announcements, scheduled invoice emails, and hosted payments.
+This repository contains the FixerCtrl public website, built as a static HTML page with its images in `assets/`. It also contains a Client Portal frontend and Supabase backend for private project tracking, stage/step progress, a role-aware recent-updates feed, an optional staff project board alongside the default filtered list, staff-managed site announcements, scheduled invoice emails, and hosted payments.
 The site defaults to dark mode and supports a saved light-mode preference. First-time visitors can choose a theme in a skippable welcome panel that returns after five days using browser storage, not IP-based tracking. It uses X's blue accent and includes a pointer-reactive blue halftone ripple for mouse and touch input; it is disabled when reduced motion is preferred.
 
 ## Publish with GitHub Pages

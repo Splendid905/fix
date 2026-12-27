@@ -32,6 +32,8 @@
   var dashboardStorageKey = '';
   var dashboardPreferences = { order: [], hidden: [] };
   var projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
+  var projectPipelineView = 'list';
+  var projectViewStorageKey = '';
   var taskQueueState = { query: '', status: 'open', assignee: 'all', due: 'all', sort: 'due', page: 1 };
   var teamDirectoryState = { query: '', role: 'all', page: 1 };
   var portalListPageSize = 20;
@@ -465,6 +467,37 @@
     return labels[event.title] || 'Project update';
   }
 
+  function renderRecentUpdatesFeed() {
+    var title = activeProfile.role === 'customer' ? 'Project updates'
+      : activeProfile.role === 'freelancer' ? 'Recent team activity'
+        : 'Recent activity';
+    var updates = notificationEvents().filter(function (event) {
+      return event.event_kind !== 'team_mention';
+    }).slice(0, 6);
+    var items = updates.map(function (event) {
+      var announcement = event.event_kind === 'announcement';
+      var project = !announcement && projectCache.find(function (item) { return item.id === event.project_id; });
+      var label = announcement ? 'Announcement'
+        : project ? project.title
+          : 'Project update';
+      var headline = announcement ? event.title
+        : activeProfile.role === 'customer' ? clientEventTitle(event)
+          : event.title;
+      var detail = announcement ? event.description
+        : activeProfile.role === 'customer' || !event.description ? ''
+          : event.description;
+      var destination = announcement
+        ? '<a class="client-desk-update" href="' + escapeHtml(event.href) + '"' + (event.href.indexOf('https://') === 0 ? ' target="_blank" rel="noopener noreferrer"' : '') + '>'
+        : '<a class="client-desk-update" href="#portal-' + (activeProfile.role === 'freelancer' ? 'tasks' : 'projects') + '" data-portal-page="' + (activeProfile.role === 'freelancer' ? 'tasks' : 'projects') + '" data-open-project="' + escapeHtml(event.project_id) + '" data-open-section="deliverables">';
+      return '<li>' + destination + '<span class="client-desk-update-label">' + escapeHtml(label) + '</span><strong>' + escapeHtml(headline) + '</strong>' +
+        (detail ? '<span class="client-desk-update-detail">' + escapeHtml(detail) + '</span>' : '') +
+        '<time datetime="' + escapeHtml(event.created_at) + '">' + escapeHtml(relativeTime(event.created_at)) + '</time></a></li>';
+    }).join('');
+    return '<section class="client-desk-dashboard-widget client-desk-updates-feed" aria-labelledby="recentUpdatesHeading"><div class="client-desk-section-head"><h2 id="recentUpdatesHeading">' + title + '</h2></div>' +
+      (items ? '<ol>' + items + '</ol>' : '<p class="client-desk-footnote">Updates will appear here as project work progresses.</p>') +
+      '</section>';
+  }
+
   function notificationId(event) {
     return event.id || [event.project_id, event.created_at, event.title].join('|');
   }
@@ -493,6 +526,8 @@
   function loadPortalPreferences(profileId) {
     notificationStorageKey = 'fixerctrl.portal.notifications.' + profileId;
     dashboardStorageKey = 'fixerctrl.portal.dashboard.' + profileId;
+    projectViewStorageKey = 'fixerctrl.portal.projects.view.' + profileId;
+    projectPipelineView = localStorage.getItem(projectViewStorageKey) === 'board' ? 'board' : 'list';
     var savedNotifications = localStorage.getItem(notificationStorageKey);
     if (savedNotifications) {
       try {
@@ -639,6 +674,8 @@
     try {
       relatedData.announcements = await queryPortalAnnouncements();
       refreshNotificationPanel();
+      var updatesFeed = currentPortalPage === 'dashboard' && portalRoot && portalRoot.querySelector('.client-desk-updates-feed');
+      if (updatesFeed) updatesFeed.outerHTML = renderRecentUpdatesFeed();
     } catch (error) {
       setStatus(error.message || 'Announcements could not be refreshed. Retry from the portal.', true);
     }
@@ -1074,8 +1111,42 @@
     return '<div class="client-desk-filter-panel" aria-label="Project pipeline filters"><div class="field"><label class="client-desk-label" for="pipelineStatus">Status</label><select id="pipelineStatus" data-project-filter="status"><option value="all">All statuses</option>' + statusOptions + '</select></div><div class="field"><label class="client-desk-label" for="pipelineCategory">Service</label><select id="pipelineCategory" data-project-filter="category"><option value="all">All services</option>' + categoryOptions + '</select></div>' + assignees + '<div class="field"><label class="client-desk-label" for="pipelineSort">Sort by</label><select id="pipelineSort" data-project-filter="sort"><option value="attention"' + (projectPipelineState.sort === 'attention' ? ' selected' : '') + '>Priority</option><option value="updated"' + (projectPipelineState.sort === 'updated' ? ' selected' : '') + '>Recently updated</option><option value="oldest"' + (projectPipelineState.sort === 'oldest' ? ' selected' : '') + '>Oldest first</option><option value="title"' + (projectPipelineState.sort === 'title' ? ' selected' : '') + '>Project name</option></select></div><button class="btn ghost" type="button" data-action="reset-project-filters">Reset filters</button></div>';
   }
 
+  function renderProjectPipelineViewToggle() {
+    if (activeProfile.role !== 'owner') return '';
+    return '<div class="client-desk-view-toggle" role="group" aria-label="Project display">' +
+      '<span>View</span>' +
+      '<button type="button" data-action="project-view" data-view="list" aria-pressed="' + (projectPipelineView === 'list') + '">List</button>' +
+      '<button type="button" data-action="project-view" data-view="board" aria-pressed="' + (projectPipelineView === 'board') + '">Board</button>' +
+      '</div>';
+  }
+
+  function renderProjectPipelineBoard(projects) {
+    var columns = statuses.map(function (entry) {
+      var projectsInStatus = projects.filter(function (project) { return project.status === entry[0]; });
+      if (!projectsInStatus.length) return '';
+      var cards = projectsInStatus.map(function (project) {
+        var customer = (relatedData.profiles || []).find(function (profile) { return profile.id === project.customer_id; });
+        return '<a class="client-desk-board-card" href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '">' +
+          '<strong>' + escapeHtml(project.title) + '</strong>' +
+          '<span>' + escapeHtml(customer ? customer.display_name || customer.email : 'Client') + '</span>' +
+          (project.next_action ? '<small>Next: ' + escapeHtml(project.next_action) + '</small>' : '') +
+          '<small>Updated ' + escapeHtml(relativeTime(project.updated_at)) + '</small>' +
+          '</a>';
+      }).join('');
+      return '<section class="client-desk-board-column" aria-label="' + escapeHtml(entry[1] + ', ' + projectsInStatus.length + (projectsInStatus.length === 1 ? ' project' : ' projects')) + '">' +
+        '<h3><span>' + escapeHtml(entry[1]) + '</span><strong>' + projectsInStatus.length + '</strong></h3>' + cards + '</section>';
+    }).join('');
+    return '<div class="client-desk-project-board" role="region" tabindex="0" aria-label="Project board grouped by status">' + columns + '</div>';
+  }
+
   function renderProjectPipelineResults() {
     var matches = filteredPipelineProjects();
+    if (activeProfile.role === 'owner' && projectPipelineView === 'board') {
+      var boardContent = matches.length
+        ? renderProjectPipelineBoard(matches)
+        : '<div class="client-desk-empty"><h3>' + (!projectCache.length ? 'No projects yet' : 'No matching projects') + '</h3><p>' + (!projectCache.length ? 'New client requests will appear here for review.' : 'Adjust your search or filters to see more of the pipeline.') + '</p></div>';
+      return '<div class="client-desk-list-summary" role="status">Showing ' + matches.length + ' matching projects (' + projectCache.length + ' total), grouped by status</div>' + boardContent;
+    }
     var pageCount = Math.max(1, Math.ceil(matches.length / portalListPageSize));
     projectPipelineState.page = Math.min(Math.max(projectPipelineState.page, 1), pageCount);
     var start = (projectPipelineState.page - 1) * portalListPageSize;
@@ -1905,11 +1976,11 @@
         : 'Your projects, updates, and next steps.';
     var dashboardContent = onDashboard
       ? '<div class="client-desk-dashboard-heading"><div><h2>Welcome back, ' + escapeHtml(displayName) + '</h2><p class="client-desk-footnote">' + dashboardDescription + '</p></div><div class="client-desk-dashboard-actions">' + primaryAction + '<button class="btn ghost" type="button" data-action="refresh" aria-label="Refresh workspace" title="Refresh workspace">Refresh</button></div></div>' +
-        attention + renderSummaryStrip() + '<div class="client-desk-dashboard-widgets">' + clientWidget + staffWidget + ownerWidget + '</div>' +
+        attention + renderSummaryStrip() + '<div class="client-desk-dashboard-widgets">' + clientWidget + staffWidget + ownerWidget + '</div>' + renderRecentUpdatesFeed() +
         '<p class="client-desk-form-status" data-portal-status aria-live="polite"></p>'
       : '';
     var projectPageContent = currentPortalPage === 'projects'
-      ? '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Search, filter, and prioritize projects across your pipeline.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (!owner ? '<a class="btn" href="#portal-services" data-portal-page="services">Browse services</a>' : '') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + renderProjectPipelineFilters() + '<div id="clientDeskProjectResults">' + renderProjectPipelineResults() + '</div>'
+      ? '<div class="client-desk-page-heading' + (owner ? ' client-desk-project-page-heading' : '') + '"><div><p class="client-desk-kicker">' + (owner ? 'Project workspace' : 'Your work') + '</p><h2>Projects</h2><p class="client-desk-footnote">' + (owner ? 'Search and filter projects, then switch between the list and status board.' : 'See where your project stands and whether anything needs your attention.') + '</p></div>' + (owner ? renderProjectPipelineViewToggle() : '<a class="btn" href="#portal-services" data-portal-page="services">Browse services</a>') + '</div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p>' + renderProjectPipelineFilters() + '<div id="clientDeskProjectResults">' + renderProjectPipelineResults() + '</div>'
       : currentPortalPage === 'tasks' && freelancer ? renderFreelancerTaskList() : '';
     var pageContent = dashboardContent;
     if (currentPortalPage === 'tasks' && owner) pageContent = renderOwnerTaskQueue();
@@ -2335,7 +2406,19 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'project-page') {
+      if (action === 'project-view') {
+        if (activeProfile.role !== 'owner' || !['list', 'board'].includes(target.dataset.view)) {
+          throw new Error('This project view is unavailable.');
+        }
+        projectPipelineView = target.dataset.view;
+        projectPipelineState.page = 1;
+        if (projectViewStorageKey) localStorage.setItem(projectViewStorageKey, projectPipelineView);
+        refreshProjectPipelineResults();
+        portalRoot.querySelectorAll('[data-action="project-view"]').forEach(function (button) {
+          button.setAttribute('aria-pressed', String(button.dataset.view === projectPipelineView));
+        });
+        target.focus();
+      } else if (action === 'project-page') {
         projectPipelineState.page = Number(target.dataset.page) || 1;
         refreshProjectPipelineResults();
       } else if (action === 'task-page') {
@@ -2768,6 +2851,7 @@
     pendingProjectSection = link.dataset.openSection || '';
     pendingProjectStep = link.dataset.openStep || '';
     if (pendingProjectOpen && currentPortalPage === 'projects') {
+      if (activeProfile.role === 'owner' && projectPipelineView === 'board') projectPipelineView = 'list';
       projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
       var targetProjectIndex = filteredPipelineProjects().findIndex(function (project) { return project.id === pendingProjectOpen; });
       if (targetProjectIndex >= 0) projectPipelineState.page = Math.floor(targetProjectIndex / portalListPageSize) + 1;
@@ -3089,6 +3173,8 @@
       currentPortalPage = 'dashboard';
       selectedTeamConversation = 'group';
       projectPipelineState = { query: '', status: 'all', category: 'all', assignee: 'all', sort: 'attention', page: 1 };
+      projectPipelineView = 'list';
+      projectViewStorageKey = '';
       taskQueueState = { query: '', status: 'open', assignee: 'all', due: 'all', sort: 'due', page: 1 };
       teamDirectoryState = { query: '', role: 'all', page: 1 };
       notificationStorageKey = '';
