@@ -1274,11 +1274,68 @@
 .client-desk-checkline.is-correct { color: var(--desk-success); }
 .client-desk-checkline.is-incorrect { color: var(--desk-danger); }
 
+.client-desk-explainer { display: grid; gap: 1rem; overflow: hidden; }
+.client-desk-explainer .client-desk-page-heading { margin: 0; }
+.client-desk-explainer-stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(15rem, .75fr); gap: 1rem; align-items: stretch; }
+.client-desk-explainer-flow { display: flex; align-items: center; min-height: 13rem; padding: 1.25rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: radial-gradient(circle at 50% 20%, rgba(29, 155, 240, .12), transparent 55%), var(--desk-bg); }
+.client-desk-explainer-flow .client-desk-explainer-node + .client-desk-explainer-arrow { display: block; }
+.client-desk-explainer-node { position: relative; display: grid; flex: 1 1 0; place-items: center; gap: .55rem; min-width: 0; min-height: 6.5rem; padding: .65rem .45rem; border: 1px solid var(--desk-border); border-radius: 1.1rem; background: var(--desk-card); color: var(--desk-muted); text-align: center; transition: transform .35s ease, border-color .35s ease, background .35s ease; }
+.client-desk-explainer-node span { display: grid; place-items: center; width: 2.15rem; height: 2.15rem; border: 1px solid currentColor; border-radius: 50%; font: 700 .78rem var(--mono); }
+.client-desk-explainer-node strong { font-size: .78rem; }
+.client-desk-explainer-node.is-complete { border-color: color-mix(in srgb, var(--desk-success) 70%, var(--desk-border)); color: var(--desk-success); }
+.client-desk-explainer-node.is-active { border-color: var(--desk-accent); background: color-mix(in srgb, var(--desk-accent) 10%, var(--desk-card)); color: var(--desk-text); transform: translateY(-.35rem) scale(1.04); box-shadow: 0 .75rem 2.25rem rgba(29, 155, 240, .14); }
+.client-desk-explainer-node.is-active span { border-color: var(--desk-accent); background: var(--desk-accent); color: #07111a; animation: client-desk-explainer-pulse 1.6s ease-in-out infinite; }
+.client-desk-explainer-arrow { align-self: center; color: var(--desk-accent); font-size: 1.15rem; text-align: center; animation: client-desk-explainer-arrow 1.3s ease-in-out infinite; }
+.client-desk-explainer-caption { display: flex; flex-direction: column; justify-content: center; min-height: 13rem; padding: 1.1rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: color-mix(in srgb, var(--desk-card) 88%, var(--desk-accent) 12%); }
+.client-desk-explainer-caption h4 { margin: .15rem 0 .5rem; font-size: 1.12rem; }
+.client-desk-explainer-caption p { margin: .25rem 0; }
+.client-desk-explainer-caption details { margin-top: .55rem; }
+.client-desk-explainer-caption summary { cursor: pointer; color: var(--desk-accent-text); font-weight: 700; }
+.client-desk-explainer-subnet { display: grid; align-content: center; min-height: 13rem; padding: 1.25rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: var(--desk-bg); }
+.client-desk-explainer-subnet .client-desk-subnet-bits { grid-template-columns: repeat(32, minmax(.55rem, 1fr)); min-width: 0; }
+.client-desk-explainer-subnet p { margin: .75rem 0 0; }
+.client-desk-explainer-player { display: grid; gap: .65rem; }
+.client-desk-explainer-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.client-desk-explainer-timeline-step { position: relative; height: 2.15rem; border: 0; background: transparent; color: var(--desk-muted); cursor: pointer; }
+.client-desk-explainer-timeline-step::before { position: absolute; top: 1.05rem; left: 0; width: 100%; height: 2px; background: var(--desk-border); content: ""; }
+.client-desk-explainer-timeline-step:first-child::before { left: 50%; width: 50%; }
+.client-desk-explainer-timeline-step:last-child::before { width: 50%; }
+.client-desk-explainer-timeline-step span { position: relative; z-index: 1; display: grid; place-items: center; width: 2rem; height: 2rem; margin: auto; border: 1px solid var(--desk-border); border-radius: 50%; background: var(--desk-card); font: 700 .72rem var(--mono); }
+.client-desk-explainer-timeline-step.is-complete::before { background: var(--desk-success); }
+.client-desk-explainer-timeline-step.is-complete span { border-color: var(--desk-success); color: var(--desk-success); }
+.client-desk-explainer-timeline-step.is-active span { border-color: var(--desk-accent); background: var(--desk-accent); color: #07111a; }
+.client-desk-explainer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.client-desk-speed-control { display: inline-flex; align-items: center; gap: .45rem; margin-left: auto; color: var(--desk-muted); font-size: .82rem; }
+.client-desk-speed-control select { min-height: 2.35rem; padding: .35rem .55rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: var(--desk-card); color: var(--desk-text); }
+@keyframes client-desk-explainer-pulse {
+  50% { box-shadow: 0 0 0 .42rem rgba(29, 155, 240, .15); }
+}
+@keyframes client-desk-explainer-arrow {
+  50% { transform: translateX(.18rem); opacity: .55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-desk-explainer-node,
+  .client-desk-explainer-node.is-active,
+  .client-desk-explainer-node.is-active span,
+  .client-desk-explainer-arrow {
+    animation: none;
+    transition: none;
+  }
+}
+
 @media (max-width: 640px) {
   .client-desk-packet-path { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   .client-desk-packet-node { grid-template-columns: 2rem minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; }
   .client-desk-packet-node:not(:last-child)::after { top: 2rem; left: 1rem; width: 2px; height: calc(100% + .75rem); }
   .client-desk-packet-node strong { max-width: none; }
+  .client-desk-explainer-stage { grid-template-columns: minmax(0, 1fr); }
+  .client-desk-explainer-flow { min-height: 11rem; padding: .65rem; }
+  .client-desk-explainer-node { min-height: 5.5rem; padding: .45rem .25rem; }
+  .client-desk-explainer-node strong { font-size: .68rem; }
+  .client-desk-explainer-arrow { width: .65rem; font-size: .82rem; }
+  .client-desk-explainer-caption { min-height: 0; }
+  .client-desk-speed-control { width: 100%; margin: .25rem 0 0; }
 }
 @media (max-width: 540px) {
   .client-desk-account-choice { grid-template-columns: minmax(0, 1fr); }

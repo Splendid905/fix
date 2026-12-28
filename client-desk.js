@@ -2128,6 +2128,7 @@
     var next = nextIndex >= 0 ? modules[nextIndex] : modules[modules.length - 1];
     return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Free launch access</p><h2>CompTIA Network+ N10-009</h2><p class="client-desk-footnote">Exam preparation for networking fundamentals, infrastructure, operations, security, and troubleshooting.</p></div><a class="btn" href="#portal-course" data-portal-page="course">Continue course</a></div>' +
       '<section class="client-desk-summary-strip" aria-label="Study summary"><article><span>Progress</span><strong>' + percent + '%</strong></article><article><span>Modules completed</span><strong>' + completed.length + '/' + modules.length + '</strong></article><article><span>Exam mode</span><strong>Free</strong></article></section>' +
+      renderStudentExplainer() +
       '<section class="client-desk-card"><h3>Continue studying</h3><p><strong>' + escapeHtml(next[0]) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(next[1]) + '</p><a class="btn ghost" href="#portal-course" data-portal-page="course">Open learning area</a></section>' +
       '<section class="client-desk-card"><h3>This week’s recommended plan</h3><ol><li>Complete IP addressing and subnetting practice</li><li>Review common ports and protocols</li><li>Take the 12-question scenario knowledge check</li><li>Revisit every incorrect answer and document the reason</li></ol></section>';
   }
@@ -2139,7 +2140,7 @@
       var done = completed.indexOf(index) !== -1;
       return '<article class="client-desk-card"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Module ' + (index + 1) + ' / ' + module[2] + '</p><h3>' + escapeHtml(module[0]) + '</h3><p>' + escapeHtml(module[1]) + '</p></div><strong>' + (done ? 'Completed' : 'Not started') + '</strong></div><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-module" data-module-index="' + index + '">' + (done ? 'Mark incomplete' : 'Mark complete') + '</button></article>';
     }).join('');
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Complete modules in order or jump to the topic you need.</p></div></div>' + renderPacketJourney() + '<div class="client-desk-service-grid">' + cards + '</div>';
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Complete modules in order or jump to the topic you need.</p></div></div>' + renderStudentExplainer() + renderPacketJourney() + '<div class="client-desk-service-grid">' + cards + '</div>';
   }
 
   function packetJourneyScenarios() {
@@ -2831,7 +2832,42 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'choose-account-type') {
+      if (action === 'explainer-lesson') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var explainerIndex = Number(target.dataset.explainerIndex);
+        if (!networkExplainers()[explainerIndex]) throw new Error('This learning video is unavailable.');
+        stopStudentExplainer();
+        studentCourseState.explainerLesson = explainerIndex;
+        studentCourseState.explainerScene = 0;
+        renderDashboard();
+      } else if (action === 'explainer-scene') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var explainer = networkExplainers()[studentCourseState.explainerLesson];
+        var sceneIndex = Number(target.dataset.explainerScene);
+        if (!explainer || !explainer.scenes[sceneIndex]) throw new Error('This scene is unavailable.');
+        stopStudentExplainer();
+        studentCourseState.explainerScene = sceneIndex;
+        renderDashboard();
+      } else if (action === 'explainer-prev' || action === 'explainer-next') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var activeExplainer = networkExplainers()[studentCourseState.explainerLesson];
+        stopStudentExplainer();
+        studentCourseState.explainerScene = action === 'explainer-prev'
+          ? Math.max(0, studentCourseState.explainerScene - 1)
+          : Math.min(activeExplainer.scenes.length - 1, studentCourseState.explainerScene + 1);
+        renderDashboard();
+      } else if (action === 'explainer-play') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        if (studentCourseState.explainerPlaying) {
+          stopStudentExplainer();
+          renderDashboard();
+        } else {
+          var activeVideo = networkExplainers()[studentCourseState.explainerLesson];
+          if (studentCourseState.explainerScene >= activeVideo.scenes.length - 1) studentCourseState.explainerScene = 0;
+          startStudentExplainer();
+          renderDashboard();
+        }
+      } else if (action === 'choose-account-type') {
         var roleSelect = portalRoot.querySelector('[name="portal_role"]');
         var accountType = target.dataset.accountType;
         if (roleSelect) roleSelect.value = accountType;
@@ -3610,6 +3646,16 @@
   }
 
   async function handleChange(event) {
+    var explainerSpeed = event.target.closest('[data-action="explainer-speed"]');
+    if (explainerSpeed) {
+      if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+      studentCourseState.explainerSpeed = Number(explainerSpeed.value);
+      if (studentCourseState.explainerPlaying) {
+        startStudentExplainer();
+        renderDashboard();
+      }
+      return;
+    }
     var projectFilter = event.target.closest('[data-project-filter]');
     if (projectFilter) {
       projectPipelineState[projectFilter.dataset.projectFilter] = projectFilter.value;
