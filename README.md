@@ -15,6 +15,7 @@ See [CLIENT-DESK-PLAN.md](CLIENT-DESK-PLAN.md) for the feature intent and curren
 
 ## Add study content
 
+- Shared design tokens (including the spacing scale) are in `assets/css/design-tokens.css`; portal learning styles should use these tokens instead of fixed radii or spacing values.
 - Study chapter JSON belongs in `data/chapters/<chapter-id>.json`.
 - Chapter question banks belong in `data/questions/<chapter-id>.json`; each bank should contain at least 20 original questions.
 - Protocol lessons belong in `data/protocols/<protocol-id>.json`.

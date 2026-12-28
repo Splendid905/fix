@@ -1,0 +1,142 @@
+:root {
+  --theme-dark-bg: #0A0A0A;
+  --theme-dark-bg-2: #121212;
+  --theme-dark-fg: #F2F2F2;
+  --theme-dark-muted: #D8D8D8;
+  --theme-dark-line: rgba(255, 255, 255, 0.33);
+  --theme-dark-surface: #141414;
+  --theme-dark-surface-strong: #171717;
+  --theme-dark-field: #1B1B1B;
+  --theme-dark-link: #1D9BF0;
+  --theme-dark-focus: #1D9BF0;
+  --theme-dark-button-border: rgba(29, 155, 240, 0.8);
+  --theme-dark-terminal-bg: rgba(10, 10, 10, 0.96);
+  --theme-dark-terminal-fg: #F2F2F2;
+  --theme-dark-terminal-dim: #D1D1D1;
+  --theme-dark-terminal-line: rgba(242, 242, 242, 0.08);
+  --theme-dark-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+  --theme-light-bg: #D3D1CA;
+  --theme-light-bg-2: #C7C4BC;
+  --theme-light-fg: #171717;
+  --theme-light-muted: #45413B;
+  --theme-light-line: #6E6A63;
+  --theme-light-surface: #E1DED7;
+  --theme-light-surface-strong: #CBC8C0;
+  --theme-light-field: #E8E5DE;
+  --theme-light-link: #064CA8;
+  --theme-light-focus: #064CA8;
+  --theme-light-button-border: rgba(6, 79, 173, 0.85);
+  --theme-light-terminal-bg: #CBC8C0;
+  --theme-light-terminal-fg: #171717;
+  --theme-light-terminal-dim: #45413B;
+  --theme-light-terminal-line: rgba(31, 30, 27, 0.22);
+  --theme-light-shadow: 0 12px 28px rgba(20, 18, 14, 0.14);
+  --bg: var(--theme-dark-bg);
+  --bg-2: var(--theme-dark-bg-2);
+  --fg: var(--theme-dark-fg);
+  --muted: var(--theme-dark-muted);
+  --line: var(--theme-dark-line);
+  --line-width: 1.5px;
+  --surface: var(--theme-dark-surface);
+  --surface-strong: var(--theme-dark-surface-strong);
+  --field: var(--theme-dark-field);
+  --radius: 14px;
+  --button-height: 2.75rem;
+  --button-padding-block: .45rem;
+  --button-padding-inline: .9rem;
+  --accent: #1D9BF0;
+  --accent-2: #1D9BF0;
+  --accent-3: #1D9BF0;
+  --link: var(--theme-dark-link);
+  --focus: var(--theme-dark-focus);
+  --btn-border: var(--theme-dark-button-border);
+  --term-bg: var(--theme-dark-terminal-bg);
+  --term-fg: var(--theme-dark-terminal-fg);
+  --term-dim: var(--theme-dark-terminal-dim);
+  --term-line: var(--theme-dark-terminal-line);
+  --shadow: var(--theme-dark-shadow);
+  --font: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, monospace;
+  --heading: "Anton", "Arial Narrow", sans-serif;
+  --marker: "Permanent Marker", cursive;
+  --wide: 1120px;
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --space-1: .5rem;
+  --space-2: .75rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+}
+
+html[data-theme="light"] {
+  --bg: var(--theme-light-bg);
+  --bg-2: var(--theme-light-bg-2);
+  --fg: var(--theme-light-fg);
+  --muted: var(--theme-light-muted);
+  --line: var(--theme-light-line);
+  --line-width: 1px;
+  --surface: var(--theme-light-surface);
+  --surface-strong: var(--theme-light-surface-strong);
+  --field: var(--theme-light-field);
+  --link: var(--theme-light-link);
+  --focus: var(--theme-light-focus);
+  --btn-border: var(--theme-light-button-border);
+  --term-bg: var(--theme-light-terminal-bg);
+  --term-fg: var(--theme-light-terminal-fg);
+  --term-dim: var(--theme-light-terminal-dim);
+  --term-line: var(--theme-light-terminal-line);
+  --shadow: var(--theme-light-shadow);
+}
+
+.client-desk-app[data-theme="dark"] {
+  --bg: var(--theme-dark-bg);
+  --bg-2: var(--theme-dark-bg-2);
+  --fg: var(--theme-dark-fg);
+  --muted: var(--theme-dark-muted);
+  --line: var(--theme-dark-line);
+  --surface: var(--theme-dark-surface);
+  --surface-strong: var(--theme-dark-surface-strong);
+  --field: var(--theme-dark-field);
+  --link: var(--theme-dark-link);
+  --focus: var(--theme-dark-focus);
+  --btn-border: var(--theme-dark-button-border);
+  --shadow: var(--theme-dark-shadow);
+  --desk-bg: var(--theme-dark-bg);
+  --desk-surface: var(--theme-dark-surface);
+  --desk-text: var(--theme-dark-fg);
+  --desk-muted: var(--theme-dark-muted);
+  --desk-border: var(--theme-dark-line);
+  --desk-accent-text: var(--theme-dark-link);
+  color-scheme: dark;
+}
+
+.client-desk-app[data-theme="light"] {
+  --bg: var(--theme-light-bg);
+  --bg-2: var(--theme-light-bg-2);
+  --fg: var(--theme-light-fg);
+  --muted: var(--theme-light-muted);
+  --line: var(--theme-light-line);
+  --surface: var(--theme-light-surface);
+  --surface-strong: var(--theme-light-surface-strong);
+  --field: var(--theme-light-field);
+  --link: var(--theme-light-link);
+  --focus: var(--theme-light-focus);
+  --btn-border: var(--theme-light-button-border);
+  --shadow: var(--theme-light-shadow);
+  --desk-bg: var(--theme-light-bg);
+  --desk-surface: var(--theme-light-surface);
+  --desk-text: var(--theme-light-fg);
+  --desk-muted: var(--theme-light-muted);
+  --desk-border: var(--theme-light-line);
+  --desk-accent-text: var(--theme-light-link);
+  color-scheme: light;
+}
+
+#clientDeskApp {
+  --desk-radius: var(--radius);
+  --desk-space-1: var(--space-1);
+  --desk-space-2: var(--space-2);
+  --desk-space-3: var(--space-3);
+  --desk-space-4: var(--space-4);
+  --desk-space-5: var(--space-5);
+}

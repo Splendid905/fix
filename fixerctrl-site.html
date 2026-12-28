@@ -11,38 +11,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Permanent+Marker&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
 <link href="client-desk.css" rel="stylesheet">
+<link href="assets/css/design-tokens.css" rel="stylesheet">
 <style>
   :root {
-    --bg: #0A0A0A;
-    --bg-2: #121212;
-    --fg: #F2F2F2;
-    --muted: #D8D8D8;
-    --line: rgba(255, 255, 255, 0.33);
-    --line-width: 1.5px;
-    --surface: #141414;
-    --surface-strong: #171717;
-    --field: #1B1B1B;
-    --radius: 14px;
-    --button-height: 2.75rem;
-    --button-padding-block: .45rem;
-    --button-padding-inline: .9rem;
-    --accent: #1D9BF0;
-    --accent-2: #1D9BF0;
-    --accent-3: #1D9BF0;
-    --link: #1D9BF0;
-    --focus: #1D9BF0;
-    --btn-border: rgba(29, 155, 240, 0.8);
-    --term-bg: rgba(10, 10, 10, 0.96);
-    --term-fg: #F2F2F2;
-    --term-dim: #D1D1D1;
-    --term-line: rgba(242, 242, 242, 0.08);
-    --shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
-    --font: "IBM Plex Sans", system-ui, sans-serif;
-    --mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, monospace;
-    --heading: "Anton", "Arial Narrow", sans-serif;
-    --marker: "Permanent Marker", cursive;
-    --wide: 1120px;
-    --gutter: clamp(1rem, 4vw, 2rem);
     color-scheme: dark;
     box-sizing: border-box;
     padding-top: env(safe-area-inset-top, 0px);
@@ -50,23 +21,6 @@
   }
   html[data-theme="light"] {
     color-scheme: light;
-    --bg: #D3D1CA;
-    --bg-2: #C7C4BC;
-    --fg: #171717;
-    --muted: #45413B;
-    --line: #6E6A63;
-    --line-width: 1px;
-    --surface: #E1DED7;
-    --surface-strong: #CBC8C0;
-    --field: #E8E5DE;
-    --link: #064CA8;
-    --focus: #064CA8;
-    --btn-border: rgba(6, 79, 173, 0.85);
-    --term-bg: #CBC8C0;
-    --term-fg: #171717;
-    --term-dim: #45413B;
-    --term-line: rgba(31, 30, 27, 0.22);
-    --shadow: 0 12px 28px rgba(20, 18, 14, 0.14);
   }
   html { scroll-padding-top: env(safe-area-inset-top, 0px); -webkit-text-size-adjust: 100%; }
   *, *::before, *::after { box-sizing: border-box; }
