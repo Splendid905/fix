@@ -252,6 +252,7 @@
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
       { label: 'Learn', icon: 'projects', page: 'course', mobilePrimary: true },
       { label: 'Practice', icon: 'tasks', page: 'practice', mobilePrimary: true },
+      { label: 'Protocol Lab', icon: 'services', page: 'explorer', mobileGroup: 'Study tools', mobileDescription: 'Visualize how network protocols exchange data.' },
       { label: 'Resources', icon: 'files', page: 'resources', mobileGroup: 'Study tools', mobileDescription: 'Notes, labs, flashcards, and references.' },
       { label: 'Progress', icon: 'finance', page: 'progress', mobileGroup: 'Study tools', mobileDescription: 'Track readiness and completed lessons.' },
       { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'Account', mobileDescription: 'Review your student account.' }
@@ -359,6 +360,7 @@
       dashboard: 'Dashboard',
       projects: activeProfile.role === 'freelancer' ? 'My Tasks' : 'Projects',
       course: 'Network+ Course',
+      explorer: 'Protocol Lab',
       practice: 'Practice Exams',
       resources: 'Study Resources',
       progress: 'Study Progress',
@@ -386,7 +388,7 @@
       owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
       customer: ['dashboard', 'services', 'projects', 'documents', 'messages', 'billing', 'profile'],
-      student: ['dashboard', 'course', 'practice', 'resources', 'progress', 'profile']
+      student: ['dashboard', 'course', 'explorer', 'practice', 'resources', 'progress', 'profile']
     };
     return Boolean(allowed[role] && allowed[role].indexOf(page) !== -1);
   }
@@ -2043,10 +2045,6 @@
     }, Math.round(1800 / studentCourseState.explorerSpeed));
   }
 
-  function renderStudentExplainer() {
-    return renderProtocolExplorer();
-  }
-
   function explorerPacket(time, source, destination, protocol, info, size, from, to, route) {
     return {
       time: time,
@@ -2069,8 +2067,8 @@
     var clientRouter = ['client-router'];
     var routerDns = ['router-dns'];
     var dnsClient = ['router-dns', 'client-router'];
-    var routerServer = ['client-router', 'router-server'];
-    var serverClient = ['router-server', 'client-router'];
+    var routerServer = ['client-router', 'router-internet', 'internet-server'];
+    var serverClient = ['internet-server', 'router-internet', 'client-router'];
     var catalog = [
       ['http', 'HTTP', 'Hypertext Transfer Protocol', 'application', 7, 'Hypertext Transfer Protocol'],
       ['https', 'HTTPS', 'HTTP Secure', 'security', 7, 'HTTP Secure'],
@@ -2150,8 +2148,8 @@
         steps: [['Client query', 'Ask the recursive resolver'], ['Root referral', 'Find the right top-level domain'], ['TLD referral', 'Find the authoritative server'], ['Authoritative answer', 'Return the requested record']],
         events: [
           explorerEvent(0, 'Client asks its resolver', 'The client sends a DNS question for www.example.com to its configured recursive resolver.', explorerPacket('0.000s', '192.168.1.10', '8.8.8.8', 'DNS / UDP', 'Query A www.example.com', '75 B', 'client', 'router', ['client-router', 'router-dns'])),
-          explorerEvent(1, 'Resolver asks a root server', 'If the answer is not cached, the recursive resolver begins iteration by asking a root server where to find the .com servers.', explorerPacket('0.014s', '8.8.8.8', '198.41.0.4', 'DNS / UDP', 'Root referral for .com name servers', '94 B', 'dns', 'internet', ['router-dns', 'router-internet'])),
-          explorerEvent(2, 'Resolver asks the .com server', 'The TLD server refers the resolver to the authoritative name server for example.com.', explorerPacket('0.028s', '8.8.8.8', '192.5.6.30', 'DNS / UDP', 'TLD referral for example.com', '118 B', 'dns', 'internet', ['router-dns', 'router-internet'])),
+          explorerEvent(1, 'Resolver asks a root server', 'If the answer is not cached, the recursive resolver begins iteration by asking a root server where to find the .com servers.', explorerPacket('0.014s', '8.8.8.8', '198.41.0.4', 'DNS / UDP', 'Root referral for .com name servers', '94 B', 'dns', 'internet', ['dns-internet'])),
+          explorerEvent(2, 'Resolver asks the .com server', 'The TLD server refers the resolver to the authoritative name server for example.com.', explorerPacket('0.028s', '8.8.8.8', '192.5.6.30', 'DNS / UDP', 'TLD referral for example.com', '118 B', 'dns', 'internet', ['dns-internet'])),
           explorerEvent(3, 'Authoritative server returns the record', 'The authoritative server supplies the requested A record and its TTL. The recursive resolver can cache it for that period.', explorerPacket('0.046s', '203.0.113.53', '8.8.8.8', 'DNS / UDP', 'Answer A www.example.com → 203.0.113.10', '96 B', 'server', 'dns', ['dns-server'])),
           explorerEvent(3, 'Resolver answers the client', 'The resolver returns the result to the client. The browser can now start a connection to the returned address.', explorerPacket('0.058s', '8.8.8.8', '192.168.1.10', 'DNS / UDP', 'Answer A www.example.com → 203.0.113.10', '91 B', 'dns', 'router', dnsClient))
         ]
@@ -2212,14 +2210,14 @@
         ],
         events: [
           explorerEvent(0, 'Initiator sends IKE_SA_INIT', 'The client and VPN gateway negotiate IKE algorithms and exchange Diffie–Hellman key material. NAT-detection payloads help each peer determine whether an address or port was translated.', explorerPacket('0.000s', '192.168.1.10:500', '192.0.2.51:500', 'IKE / UDP 500', 'IKE_SA_INIT MID=00 · Initiator request', '242 B', 'client', 'internet', ['client-router', 'router-internet'])),
-          explorerEvent(0, 'Responder returns IKE_SA_INIT', 'The gateway selects the proposal and returns its key-exchange data. The NAT-detection hashes indicate that a NAT exists between the peers.', explorerPacket('0.017s', '192.0.2.51:500', '192.168.1.10:500', 'IKE / UDP 500', 'IKE_SA_INIT MID=00 · Responder response · NAT detected', '242 B', 'internet', 'client', ['client-router', 'router-internet'])),
+          explorerEvent(0, 'Responder returns IKE_SA_INIT', 'The gateway selects the proposal and returns its key-exchange data. The NAT-detection hashes indicate that a NAT exists between the peers.', explorerPacket('0.017s', '192.0.2.51:500', '192.168.1.10:500', 'IKE / UDP 500', 'IKE_SA_INIT MID=00 · Responder response · NAT detected', '242 B', 'internet', 'client', ['router-internet', 'client-router'])),
           explorerEvent(1, 'NAT is detected; switch to UDP 4500', 'The NAT changes the client address or port, so the peers use NAT Traversal (NAT-T). IKE continues on UDP 4500, and ESP data is encapsulated in UDP to cross the translator.', null),
           explorerEvent(2, 'Initiator sends encrypted IKE_AUTH', 'The peers authenticate with their configured credentials and negotiate the IPsec child security association. IKE_AUTH messages are encrypted and now travel over UDP 4500.', explorerPacket('0.034s', '198.51.100.200:4500', '192.0.2.51:4500', 'IKE / UDP 4500', 'IKE_AUTH MID=01 · Initiator request', '1,230 B', 'client', 'internet', ['client-router', 'router-internet'])),
-          explorerEvent(2, 'Responder completes IKE_AUTH', 'The gateway verifies the peer and completes child-SA negotiation. Both sides now hold matching keys and traffic selectors for protected traffic.', explorerPacket('0.052s', '192.0.2.51:4500', '198.51.100.200:4500', 'IKE / UDP 4500', 'IKE_AUTH MID=01 · Responder response', '1,182 B', 'internet', 'client', ['client-router', 'router-internet'])),
+          explorerEvent(2, 'Responder completes IKE_AUTH', 'The gateway verifies the peer and completes child-SA negotiation. Both sides now hold matching keys and traffic selectors for protected traffic.', explorerPacket('0.052s', '192.0.2.51:4500', '198.51.100.200:4500', 'IKE / UDP 4500', 'IKE_AUTH MID=01 · Responder response', '1,182 B', 'internet', 'client', ['router-internet', 'client-router'])),
           explorerEvent(3, 'Protected traffic enters the tunnel', 'The client wraps an inner packet in ESP and sends it to the VPN gateway. With NAT-T, the ESP packet is carried inside UDP 4500; observers on the path cannot read the protected inner packet.', explorerPacket('0.070s', '198.51.100.200:4500', '192.0.2.51:4500', 'ESP-in-UDP', 'Encrypted inner packet · SPI=0xc5a1e7d2', '130 B', 'client', 'internet', ['client-router', 'router-internet', 'internet-server'])),
           explorerEvent(4, 'Gateway forwards the inner TCP request', 'The gateway verifies and decrypts ESP, then forwards the original TCP SYN toward the application server. This inner packet is visible at the tunnel endpoint, not to the intervening NAT.', explorerPacket('0.085s', '192.168.1.10', '10.0.0.20', 'TCP', '52344 → 443 [SYN] · Inner tunnel traffic', '66 B', 'client', 'server', ['client-router', 'router-internet', 'internet-server'])),
           explorerEvent(4, 'Application server replies', 'The server returns a SYN-ACK to the client address routed through the VPN. The gateway encrypts that response before sending it back across the tunnel.', explorerPacket('0.095s', '10.0.0.20', '192.168.1.10', 'TCP', '443 → 52344 [SYN, ACK] · Inner tunnel traffic', '66 B', 'server', 'client', ['internet-server', 'router-internet', 'client-router'])),
-          explorerEvent(4, 'Encrypted response returns through ESP', 'The VPN gateway wraps the reply in ESP and sends it back over UDP 4500. The client verifies and decrypts the packet, then delivers the TCP response to the application.', explorerPacket('0.105s', '192.0.2.51:4500', '198.51.100.200:4500', 'ESP-in-UDP', 'Encrypted return packet · SPI=0x8b3f6a11', '130 B', 'internet', 'client', ['internet-server', 'router-internet', 'client-router'])),
+          explorerEvent(4, 'Encrypted response returns through ESP', 'The VPN gateway wraps the reply in ESP and sends it back over UDP 4500. The client verifies and decrypts the packet, then delivers the TCP response to the application.', explorerPacket('0.105s', '192.0.2.51:4500', '198.51.100.200:4500', 'ESP-in-UDP', 'Encrypted return packet · SPI=0x8b3f6a11', '130 B', 'internet', 'client', ['router-internet', 'client-router'])),
           explorerEvent(5, 'Compare IPsec and WireGuard', 'Both VPNs protect IP traffic between peers. IPsec uses IKEv2 and ESP and is widely supported by operating systems and network appliances; WireGuard uses a smaller, opinionated protocol design. Choose based on peer support, identity and policy needs, and operational requirements.', null)
         ]
       }
@@ -2304,11 +2302,38 @@
     return positions[node] || positions.client;
   }
 
+  function explorerRoutePath(links, route, from) {
+    if (!route.length) return '';
+    var currentNode = from;
+    var start = explorerNodePosition(currentNode);
+    var path = 'M ' + start[0] * 10 + ' ' + start[1] * 5;
+    for (var index = 0; index < route.length; index++) {
+      var link = links.find(function (item) { return item.id === route[index]; });
+      if (!link) return '';
+      var nextNode = currentNode === link.from ? link.to : currentNode === link.to ? link.from : '';
+      if (!nextNode) return '';
+      var position = explorerNodePosition(nextNode);
+      path += ' L ' + position[0] * 10 + ' ' + position[1] * 5;
+      currentNode = nextNode;
+    }
+    return { path: path, destination: currentNode };
+  }
+
   function renderExplorerNetworkMap(lesson, currentEvent) {
     var packetInfo = explorerPacketAt(lesson, currentEvent.index);
     var packet = packetInfo && packetInfo.packet;
     var route = packet ? packet.route : [];
-    var activeNodes = packet ? [packet.from, packet.to] : [];
+    var links = [
+      { id: 'client-router', from: 'client', to: 'router', d: 'M 110 350 L 390 240' },
+      { id: 'router-dns', from: 'router', to: 'dns', d: 'M 390 240 L 680 125' },
+      { id: 'dns-server', from: 'dns', to: 'server', d: 'M 680 125 L 860 155' },
+      { id: 'router-internet', from: 'router', to: 'internet', d: 'M 390 240 L 720 360' },
+      { id: 'internet-server', from: 'internet', to: 'server', d: 'M 720 360 L 860 155' },
+      { id: 'dns-internet', from: 'dns', to: 'internet', d: 'M 680 125 L 720 360' }
+    ];
+    var routeInfo = packet ? explorerRoutePath(links, route, packet.from) : null;
+    var activeNodes = routeInfo ? [packet.from, routeInfo.destination] : [];
+    var isDns = lesson.id === 'dns';
     var nodes = lesson.id === 'ipsec'
       ? [
         ['client', 'Client', '192.168.1.10', 'PC'],
@@ -2317,37 +2342,41 @@
         ['server', 'App server', '10.0.0.20', 'APP'],
         ['internet', 'VPN gateway', '192.0.2.51', 'VPN']
       ]
-      : [
-        ['client', 'Client', '192.168.1.10', 'PC'],
-        ['router', 'Router', '192.168.1.1', 'GW'],
-        ['dns', 'DNS Resolver', '8.8.8.8', 'DNS'],
-        ['server', 'Web Server', '203.0.113.10', 'SRV'],
-        ['internet', 'Internet', 'External network', 'NET']
-      ];
-    var links = [
-      ['client-router', 'M 110 350 L 390 240'],
-      ['router-dns', 'M 390 240 L 680 125'],
-      ['dns-server', 'M 680 125 L 860 155'],
-      ['router-server', 'M 390 240 L 860 155'],
-      ['router-internet', 'M 390 240 L 720 360'],
-      ['internet-server', 'M 720 360 L 860 155']
-    ];
+      : isDns
+        ? [
+          ['client', 'Client', '192.168.1.10', 'PC'],
+          ['router', 'Router', '192.168.1.1', 'GW'],
+          ['dns', 'Recursive resolver', '8.8.8.8', 'DNS'],
+          ['server', 'Authoritative DNS', '203.0.113.53', 'AUTH'],
+          ['internet', 'Root / TLD DNS', 'External DNS', 'ROOT']
+        ]
+        : [
+          ['client', 'Client', '192.168.1.10', 'PC'],
+          ['router', 'Router', '192.168.1.1', 'GW'],
+          ['dns', 'DNS Resolver', '8.8.8.8', 'DNS'],
+          ['server', 'Web Server', '203.0.113.10', 'SRV'],
+          ['internet', 'Internet', 'External network', 'NET']
+        ];
     var linkMarkup = links.map(function (link) {
-      return '<path class="client-desk-explorer-link' + (route.indexOf(link[0]) !== -1 ? ' is-active' : '') + '" data-route-link="' + link[0] + '" d="' + link[1] + '"></path>';
+      return '<path class="client-desk-explorer-link' + (route.indexOf(link.id) !== -1 ? ' is-active' : '') + '" data-route-link="' + link.id + '" d="' + link.d + '"></path>';
     }).join('');
     var nodeMarkup = nodes.map(function (node) {
       var position = explorerNodePosition(node[0]);
       return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
     }).join('');
-    var marker = '';
-    if (packet) {
-      var fromPosition = explorerNodePosition(packet.from);
-      var toPosition = explorerNodePosition(packet.to);
-      marker = '<span class="client-desk-explorer-packet" style="--packet-from-x:' + fromPosition[0] + '%;--packet-from-y:' + fromPosition[1] + '%;--packet-to-x:' + toPosition[0] + '%;--packet-to-y:' + toPosition[1] + '%" aria-hidden="true">' + escapeHtml(packet.protocol.split(' / ')[0]) + '</span>';
+    var routePath = routeInfo ? routeInfo.path : '';
+    var routeMarkup = routePath ? '<path class="client-desk-explorer-route-direction" d="' + routePath + '" marker-end="url(#explorer-route-arrow)"></path>' : '';
+    var packetMarkup = '';
+    if (packet && routePath) {
+      var destination = explorerNodePosition(routeInfo.destination);
+      var packetLabel = escapeHtml(packet.protocol.split(' / ')[0]);
+      var packetShape = '<rect x="-26" y="-11" width="52" height="22" rx="5"></rect><text x="0" y="4">' + packetLabel + '</text>';
+      packetMarkup = '<g class="client-desk-explorer-packet-motion" aria-hidden="true"><animateMotion dur="1.2s" path="' + routePath + '" fill="freeze"></animateMotion>' + packetShape + '</g><g class="client-desk-explorer-packet-static" transform="translate(' + destination[0] * 10 + ' ' + destination[1] * 5 + ')" aria-hidden="true">' + packetShape + '</g>';
     }
     return '<div class="client-desk-explorer-map" role="img" aria-label="Conceptual network map for ' + escapeHtml(lesson.name) + '">' +
-      '<svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path class="client-desk-explorer-link client-desk-explorer-link-base" d="M 110 350 L 390 240 L 680 125 L 860 155"></path>' + linkMarkup + '</svg>' +
-      '<div class="client-desk-explorer-map-label">NETWORK VIEW · CONCEPTUAL TRAFFIC</div>' + nodeMarkup + marker +
+      '<svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="explorer-route-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 8 4 0 8z"></path></marker></defs>' + linkMarkup + routeMarkup + '</svg>' +
+      nodeMarkup + '<svg class="client-desk-explorer-packet-layer" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">' + packetMarkup + '</svg>' +
+      '<div class="client-desk-explorer-map-label">NETWORK VIEW · HIGHLIGHTED ROUTE</div>' +
       '<div class="client-desk-explorer-map-note">Illustrative traffic only — no packets are sent from your device.</div></div>';
   }
 
@@ -2421,6 +2450,11 @@
       renderExplorerPacketFlow(lesson, currentEvent) + '</main>' + renderExplorerStepDetails(lesson, currentEvent) + '</div></section>';
   }
 
+  function renderProtocolExplorerPage() {
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Visual learning lab</p><h2>Understand networking in motion</h2><p class="client-desk-footnote">Choose a protocol, follow each event in order, and watch the packet move along the highlighted network route. Use the step controls or select an event to inspect its purpose and packet details.</p></div></div>' +
+      renderProtocolExplorer();
+  }
+
   function studentChapterProgressKey() {
     return 'fixerctrl.student-curriculum-v1.' + (activeProfile ? activeProfile.id : 'guest');
   }
@@ -2455,11 +2489,46 @@
     return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Free launch access · N10-009</p><h2>CompTIA Network+</h2><p class="client-desk-footnote">A structured study path across all five exam domains, with searchable chapters, practice, references, and a visual protocol lab.</p></div><a class="btn" href="#portal-course" data-portal-page="course">Continue course</a></div>' +
       '<section class="client-desk-summary-strip" aria-label="Study summary"><article><span>Course progress</span><strong>' + percent + '%</strong></article><article><span>Chapters complete</span><strong>' + completed.length + ' / ' + chapters.length + '</strong></article><article><span>Practice questions</span><strong>' + networkPracticeQuestions().length + '</strong></article></section>' +
       '<section class="client-desk-card"><h3>Progress by exam domain</h3><div class="client-desk-summary-strip">' + domainProgress + '</div></section>' +
-      renderStudentExplainer() +
+      renderStudentLabCard() +
       '<section class="client-desk-card"><h3>Continue studying</h3>' + (next
         ? '<p><strong>' + escapeHtml(next[0].replace('-', '.') + ' · ' + next[2]) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(next[3]) + '</p><a class="btn ghost" href="#portal-course" data-portal-page="course" data-open-course-chapter="' + escapeHtml(next[0]) + '">Open next chapter</a>'
         : '<p>You have marked every chapter complete. Revisit a domain or use the knowledge check to keep practicing.</p><a class="btn ghost" href="#portal-course" data-portal-page="course" data-open-course-domain="all">Review all chapters</a>') + '</section>' +
-      '<section class="client-desk-card"><h3>Suggested study loop</h3><ol><li>Read a chapter and explain the concept in your own words.</li><li>Use Network Explorer or the subnetting visualizer to test your understanding.</li><li>Answer a scenario question, then review the linked explanation.</li><li>Mark the chapter complete only after you can explain its checkpoint.</li></ol></section>';
+      '<section class="client-desk-card"><h3>Suggested study loop</h3><ol><li>Read a chapter and explain the concept in your own words.</li><li>Use the Protocol Lab or subnetting practice to test your understanding.</li><li>Answer a scenario question, then review the linked explanation.</li><li>Mark the chapter complete only after you can explain its checkpoint.</li></ol></section>';
+  }
+
+  function renderStudentLabCard() {
+    return '<section class="client-desk-card client-desk-student-lab-card"><div><p class="client-desk-kicker">Visual learning lab</p><h3>See a network request travel</h3><p>Follow DNS lookups, TCP handshakes, and secure connections one message at a time. The lab is an illustration; it does not send traffic from your device.</p></div><a class="btn" href="#portal-explorer" data-portal-page="explorer">Open Protocol Lab</a></section>';
+  }
+
+  function renderCourseVisual(chapterId) {
+    var visual = {
+      '1-1': ['encapsulation', 'Encapsulation through the four TCP/IP layers',
+        '<rect x="62" y="20" width="276" height="40" rx="5"/><rect x="62" y="75" width="276" height="40" rx="5"/><rect x="62" y="130" width="276" height="40" rx="5"/><rect x="62" y="185" width="276" height="40" rx="5"/>' +
+        '<text x="200" y="45">Application data</text><text x="200" y="100">Transport segment · ports</text><text x="200" y="155">IP packet · addresses</text><text x="200" y="210">Link frame · local delivery</text>' +
+        '<path d="M200 61v11m-5-5 5 5 5-5M200 116v11m-5-5 5 5 5-5M200 171v11m-5-5 5 5 5-5"/>' ],
+      '1-4': ['subnet', 'An IPv4 /27 subnet divides network and host addresses',
+        '<rect x="30" y="50" width="110" height="70" rx="5"/><rect x="140" y="50" width="220" height="70" rx="5"/>' +
+        '<text x="85" y="77">Network ID</text><text x="85" y="101">192.168.10.32</text><text x="250" y="77">Usable host range</text><text x="250" y="101">.33 – .62</text>' +
+        '<path d="M140 35v100M30 145h330"/><text x="85" y="165">Network address</text><text x="300" y="165">Broadcast .63</text>' ],
+      '2-1': ['routing', 'A router chooses the most specific matching route',
+        '<rect x="20" y="75" width="95" height="54" rx="6"/><rect x="152" y="64" width="104" height="76" rx="8"/><rect x="295" y="75" width="95" height="54" rx="6"/>' +
+        '<text x="67" y="98">Source host</text><text x="204" y="94">Router</text><text x="204" y="116">route lookup</text><text x="342" y="98">Destination</text>' +
+        '<path d="M115 102h34m-6-5 6 5-6 5M256 102h33m-6-5 6 5-6 5"/><text x="204" y="172">/24 match wins over 0.0.0.0/0</text>' ],
+      '2-3': ['vlans', 'VLANs separate Layer 2 networks; routing connects them',
+        '<rect x="24" y="32" width="112" height="48" rx="6"/><rect x="24" y="137" width="112" height="48" rx="6"/><rect x="166" y="82" width="95" height="56" rx="7"/><rect x="293" y="82" width="100" height="56" rx="7"/>' +
+        '<text x="80" y="52">PC · VLAN 10</text><text x="80" y="68">Access port</text><text x="80" y="157">Printer · VLAN 20</text><text x="80" y="173">Access port</text><text x="213" y="105">Switch</text><text x="213" y="123">802.1Q trunk</text><text x="343" y="105">Layer 3</text><text x="343" y="123">gateway</text>' +
+        '<path d="M136 56h15v54h12m-27 51h15v-54h12m95 0h32"/>' ],
+      '3-5': ['services', 'DHCP configures a client before it uses DNS',
+        '<rect x="20" y="78" width="90" height="56" rx="6"/><rect x="148" y="30" width="110" height="56" rx="6"/><rect x="148" y="126" width="110" height="56" rx="6"/><rect x="296" y="78" width="94" height="56" rx="6"/>' +
+        '<text x="65" y="101">New client</text><text x="65" y="119">no address</text><text x="203" y="53">DHCP</text><text x="203" y="71">lease + options</text><text x="203" y="149">DNS</text><text x="203" y="167">name → address</text><text x="343" y="101">Network</text><text x="343" y="119">service</text>' +
+        '<path d="M110 91h27l8-33m-8 33 8 66m110-96h26l15 39m-15 57 15-39"/>' ],
+      '5-1': ['troubleshooting', 'A repeatable troubleshooting loop tests evidence before changing the network',
+        '<rect x="20" y="40" width="108" height="48" rx="6"/><rect x="155" y="40" width="108" height="48" rx="6"/><rect x="290" y="40" width="108" height="48" rx="6"/><rect x="290" y="132" width="108" height="48" rx="6"/><rect x="155" y="132" width="108" height="48" rx="6"/><rect x="20" y="132" width="108" height="48" rx="6"/>' +
+        '<text x="74" y="69">Identify</text><text x="209" y="69">Theory</text><text x="344" y="69">Test</text><text x="344" y="161">Plan + fix</text><text x="209" y="161">Verify</text><text x="74" y="161">Document</text>' +
+        '<path d="M128 64h23m-6-5 6 5-6 5m112 0h23m-6-5 6 5-6 5m54 24v39m-5-6 5 6 5-6m-113 0h-23m6 5-6-5 6-5m-112 0H98m6 5-6-5 6-5m-54-39V93m5 6-5-6-5 6"/>' ]
+    }[chapterId];
+    if (!visual) return '';
+    return '<figure class="client-desk-course-visual"><svg viewBox="0 0 410 220" role="img" aria-labelledby="course-visual-' + visual[0] + '-title"><title id="course-visual-' + visual[0] + '-title">' + visual[1] + '</title><g class="client-desk-course-visual-shapes">' + visual[2] + '</g></svg><figcaption>' + visual[1] + '</figcaption></figure>';
   }
 
   function renderStudentCourse() {
@@ -2476,9 +2545,9 @@
       var domain = domains.find(function (item) { return item[0] === chapter[1]; });
       var done = completed.indexOf(chapter[0]) !== -1;
       var open = studentCourseState.selectedCourseChapter === chapter[0];
-      return '<article class="client-desk-card client-desk-course-chapter" data-course-chapter="' + escapeHtml(chapter[0]) + '" data-course-domain="' + escapeHtml(chapter[1]) + '"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Objective ' + escapeHtml(chapter[0].replace('-', '.')) + ' · Domain ' + escapeHtml(domain[0]) + ': ' + escapeHtml(domain[1]) + ' (' + escapeHtml(domain[2]) + ')</p><h3>' + escapeHtml(chapter[2]) + '</h3><p>' + escapeHtml(chapter[3]) + '</p></div><strong>' + (done ? 'Completed' : 'In study path') + '</strong></div><details class="client-desk-course-lesson"' + (open ? ' open' : '') + '><summary>Study this chapter</summary><p>' + escapeHtml(chapter[4]) + '</p><section><h4>Check your understanding</h4><p>' + escapeHtml(chapter[5]) + '</p><details><summary>Reveal a worked direction</summary><p>' + escapeHtml(chapter[6]) + '</p></details></section></details><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-chapter" data-chapter-id="' + escapeHtml(chapter[0]) + '">' + (done ? 'Mark incomplete' : 'Mark chapter complete') + '</button></article>';
+      return '<article class="client-desk-card client-desk-course-chapter" data-course-chapter="' + escapeHtml(chapter[0]) + '" data-course-domain="' + escapeHtml(chapter[1]) + '"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Objective ' + escapeHtml(chapter[0].replace('-', '.')) + ' · Domain ' + escapeHtml(domain[0]) + ': ' + escapeHtml(domain[1]) + ' (' + escapeHtml(domain[2]) + ')</p><h3>' + escapeHtml(chapter[2]) + '</h3><p>' + escapeHtml(chapter[3]) + '</p></div><strong>' + (done ? 'Completed' : 'In study path') + '</strong></div><details class="client-desk-course-lesson"' + (open ? ' open' : '') + '><summary>Open lesson and mastery checkpoint</summary><div class="client-desk-course-lesson-content"><section><h4>Core concepts</h4><p>' + escapeHtml(chapter[4]) + '</p></section>' + renderCourseVisual(chapter[0]) + '<section class="client-desk-course-checkpoint"><h4>Apply it</h4><p>' + escapeHtml(chapter[5]) + '</p><details><summary>Reveal the answer guide</summary><p>' + escapeHtml(chapter[6]) + '</p></details></section></div></details><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-chapter" data-chapter-id="' + escapeHtml(chapter[0]) + '">' + (done ? 'Mark incomplete' : 'Mark chapter complete') + '</button></article>';
     }).join('');
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009 · ' + chapters.length + ' original study chapters</p><h2>Learning Course</h2><p class="client-desk-footnote">Search by topic or objective, filter by exam domain, and expand a chapter for its explanation and checkpoint.</p></div></div>' +
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009 · ' + chapters.length + ' original study chapters</p><h2>Learning Course</h2><p class="client-desk-footnote">Start with network fundamentals, then build through implementation, operations, security, and troubleshooting. Search by topic or objective, filter by exam domain, and open a lesson for its learning goal, explanation, visual aid, and mastery checkpoint.</p></div></div>' +
       '<section class="client-desk-course-toolbar"><div class="field"><label class="client-desk-label" for="courseChapterSearch">Search chapters</label><input id="courseChapterSearch" type="search" data-course-search placeholder="Try subnetting, VLAN, DNS, wireless, or troubleshooting" value="' + escapeHtml(studentCourseState.courseQuery) + '"></div><div class="client-desk-course-filters" role="group" aria-label="Filter chapters by exam domain">' + domainFilters + '</div><p class="client-desk-form-status" data-course-count aria-live="polite">' + chapters.length + ' chapters</p></section>' +
       '<p class="client-desk-empty" data-course-empty hidden>No chapters match. Try a broader search or choose All domains.</p><div class="client-desk-study-layout" data-course-chapters>' + cards + '</div>' +
       '<p class="client-desk-footnote">The chapter labels are an original study map aligned to the public N10-009 domain blueprint, not official CompTIA objective text. Confirm the current objectives with CompTIA.</p>';
@@ -2762,6 +2831,7 @@
     var pageContent = dashboardContent;
     if (student && currentPortalPage === 'dashboard') pageContent = renderStudentDashboard();
     else if (student && currentPortalPage === 'course') pageContent = renderStudentCourse();
+    else if (student && currentPortalPage === 'explorer') pageContent = renderProtocolExplorerPage();
     else if (student && currentPortalPage === 'practice') pageContent = renderPractice();
     else if (student && currentPortalPage === 'resources') pageContent = renderResources();
     else if (student && currentPortalPage === 'progress') pageContent = renderStudentProgress();
