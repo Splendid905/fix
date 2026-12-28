@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Network+ chapter question bank",
+  "type": "array",
+  "minItems": 20,
+  "items": {
+    "type": "object",
+    "required": ["id", "type", "topic", "prompt", "options", "answer", "explanation"],
+    "properties": {
+      "id": { "type": "string" },
+      "type": { "enum": ["single", "multiple", "true-false", "matching"] },
+      "topic": { "type": "string" },
+      "prompt": { "type": "string" },
+      "options": { "type": "array", "items": { "type": "object", "required": ["id", "text"], "properties": { "id": { "type": "string" }, "text": { "type": "string" } } } },
+      "answer": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+      "explanation": { "type": "string" }
+    }
+  }
+}

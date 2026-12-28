@@ -12,3 +12,11 @@ The site defaults to dark mode and supports a saved light-mode preference. First
 The workflow publishes `fixerctrl-site.html` as the site homepage (`index.html`) and includes the files in `assets/` plus the Client Portal frontend files. The public marketing site remains static, with published announcements loaded from Supabase. The Client Portal requires a configured Supabase project and deployed Edge Functions before customers can sign in or submit private requests; apply the ordered database migrations in [supabase/SETUP.md](supabase/SETUP.md) to enable its progress tracker and announcement publishing. Payment and invoice email functions also require external providers and secrets.
 
 See [CLIENT-DESK-PLAN.md](CLIENT-DESK-PLAN.md) for the feature intent and current prices, and [supabase/SETUP.md](supabase/SETUP.md) for backend, email, scheduled invoice, payment provider, and production security setup. Do not enable live customer payments until the production readiness checks in that guide pass.
+
+## Add study content
+
+- Study chapter JSON belongs in `data/chapters/<chapter-id>.json`.
+- Chapter question banks belong in `data/questions/<chapter-id>.json`; each bank should contain at least 20 original questions.
+- Protocol lessons belong in `data/protocols/<protocol-id>.json`.
+- JSON schemas are in `data/schemas/`.
+- `assets/js/quiz-engine.js` shuffles questions and options, marks answers locally, and stores attempt history in browser localStorage. Practice marking is not official graded marking.

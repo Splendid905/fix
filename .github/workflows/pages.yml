@@ -28,6 +28,7 @@ jobs:
           cp fixerctrl-site.html _site/index.html
           cp client-desk.css client-desk.js client-desk-config.js _site/
           cp -R assets/. _site/assets/
+          cp -R data/. _site/data/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

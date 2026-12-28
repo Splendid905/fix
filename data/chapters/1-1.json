@@ -1,0 +1,48 @@
+{
+  "id": "1-1",
+  "domain": 1,
+  "title": "Models, encapsulation, and standards",
+  "objective": "Explain how network models, standards, and layered encapsulation move application data across a network.",
+  "outcomes": [
+    "Name the seven OSI model layers in order.",
+    "Explain encapsulation and decapsulation with everyday language.",
+    "Map a web request to OSI and TCP/IP responsibilities.",
+    "Use a model to isolate a networking fault."
+  ],
+  "bigIdea": "A network works by passing data through ordered layers, with each layer adding or reading only the information it needs.",
+  "analogy": "Think of a parcel: each postal step adds a label or wrapper, and the receiving courier removes it in reverse while preserving the item inside.",
+  "sections": [
+    {
+      "heading": "OSI model",
+      "paragraphs": [
+        "The Open Systems Interconnection (OSI) model has seven layers: Physical, Data Link, Network, Transport, Session, Presentation, and Application.",
+        "A lower layer carries the work of the layers above it. This separation makes a network easier to design and troubleshoot."
+      ],
+      "terms": [
+        { "term": "Encapsulation", "definition": "Adding headers or trailers as data moves down the network stack." },
+        { "term": "Decapsulation", "definition": "Reading and removing those headers as data moves up the stack." }
+      ]
+    },
+    {
+      "heading": "TCP/IP model",
+      "paragraphs": [
+        "The TCP/IP model commonly groups networking into Link, Internet, Transport, and Application layers. It is a practical implementation view rather than a replacement OSI device model.",
+        "An HTTP request becomes application data, a TCP segment, an IPv4 or IPv6 packet, and then an Ethernet or Wi-Fi frame."
+      ]
+    }
+  ],
+  "realLifeExample": "At a South African café, a customer opens a menu website. DNS resolves the name, TCP carries the HTTP exchange, IP selects the route, and Wi-Fi plus Ethernet deliver frames to the website.",
+  "examTip": "For protocol questions, identify the layer and device boundary before choosing a cause.",
+  "commonMistake": "Do not call every network problem an application issue. A host can have a broken route, address, link, or name service even while the browser itself works.",
+  "in60Seconds": [
+    { "label": "OSI order", "value": "Physical, Data Link, Network, Transport, Session, Presentation, Application" },
+    { "label": "TCP segment", "value": "Transport data with source/destination ports" },
+    { "label": "IP packet", "value": "Network data with source/destination addresses" },
+    { "label": "Frame", "value": "Link data with local source/destination addresses" }
+  ],
+  "checkpoints": [
+    { "prompt": "Which OSI layer addresses logical IP packets?", "options": ["Data Link", "Network", "Transport"], "answer": 1, "feedback": "The Network layer handles logical addressing and routing." },
+    { "prompt": "Which action happens as data reaches the receiving device?", "options": ["Encapsulation", "Decapsulation", "Broadcasting"], "answer": 1, "feedback": "The receiver removes headers from each lower layer in reverse order." }
+  ],
+  "quiz": { "bank": "data/questions/1-1.json", "count": 10, "passPercent": 80 }
+}

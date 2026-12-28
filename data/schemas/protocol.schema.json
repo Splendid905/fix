@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Network+ protocol lesson",
+  "type": "object",
+  "required": ["id", "name", "fullName", "layer", "category", "ports", "transport", "nodes", "links", "steps", "packets", "summary"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "fullName": { "type": "string" },
+    "layer": { "type": "integer", "minimum": 1, "maximum": 7 },
+    "category": { "enum": ["core", "application", "security", "network"] },
+    "ports": { "type": "array", "items": { "type": "string" } },
+    "transport": { "type": "string" },
+    "nodes": { "type": "array", "items": { "type": "object", "required": ["id", "label", "ip", "icon"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "ip": { "type": "string" }, "icon": { "type": "string" } } } },
+    "links": { "type": "array", "items": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 } },
+    "steps": { "type": "array", "items": { "type": "object", "required": ["title", "text"], "properties": { "title": { "type": "string" }, "text": { "type": "string" } } } },
+    "packets": { "type": "array", "items": { "type": "object", "required": ["no", "t", "src", "dst", "proto", "info", "size", "step"], "properties": { "no": { "type": "integer" }, "t": { "type": "number" }, "src": { "type": "string" }, "dst": { "type": "string" }, "proto": { "type": "string" }, "info": { "type": "string" }, "size": { "type": "integer" }, "step": { "type": "integer" } } } },
+    "summary": { "type": "object", "required": ["takeaway", "roundTrips", "examTips", "secureAlternative", "relatedChapter"], "properties": { "takeaway": { "type": "string" }, "roundTrips": { "type": "integer" }, "examTips": { "type": "array", "items": { "type": "string" } }, "secureAlternative": { "type": "string" }, "relatedChapter": { "type": "string" } } }
+  }
+}

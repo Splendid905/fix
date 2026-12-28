@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Network+ study chapter",
+  "type": "object",
+  "required": ["id", "domain", "title", "objective", "outcomes", "bigIdea", "analogy", "sections", "realLifeExample", "examTip", "commonMistake", "in60Seconds", "checkpoints", "quiz"],
+  "properties": {
+    "id": { "type": "string" },
+    "domain": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "title": { "type": "string" },
+    "objective": { "type": "string" },
+    "outcomes": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 5 },
+    "bigIdea": { "type": "string" },
+    "analogy": { "type": "string" },
+    "sections": { "type": "array", "items": { "type": "object", "required": ["heading", "paragraphs"], "properties": { "heading": { "type": "string" }, "paragraphs": { "type": "array", "items": { "type": "string" } }, "terms": { "type": "array", "items": { "type": "object", "required": ["term", "definition"], "properties": { "term": { "type": "string" }, "definition": { "type": "string" } } } } } } },
+    "realLifeExample": { "type": "string" },
+    "examTip": { "type": "string" },
+    "commonMistake": { "type": "string" },
+    "in60Seconds": { "type": "array", "items": { "type": "object", "required": ["label", "value"], "properties": { "label": { "type": "string" }, "value": { "type": "string" } } } },
+    "checkpoints": { "type": "array", "items": { "type": "object", "required": ["prompt", "options", "answer", "feedback"], "properties": { "prompt": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "answer": { "type": "integer" }, "feedback": { "type": "string" } } } },
+    "quiz": { "type": "object", "required": ["bank", "count", "passPercent"], "properties": { "bank": { "type": "string" }, "count": { "type": "integer", "minimum": 10 }, "passPercent": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+  }
+}
