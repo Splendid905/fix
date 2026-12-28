@@ -1238,10 +1238,48 @@
   background: var(--desk-bg);
   font: 600 .78rem var(--mono);
 }
+.client-desk-study-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.client-desk-packet-lab { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.client-desk-packet-lab .client-desk-page-heading { margin: 0; }
+.client-desk-packet-path { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.client-desk-packet-node { position: relative; display: grid; justify-items: center; align-content: start; gap: .5rem; min-width: 0; color: var(--desk-muted); text-align: center; }
+.client-desk-packet-node:not(:last-child)::after { position: absolute; top: 1rem; left: calc(50% + 1rem); width: calc(100% - 1.35rem); height: 2px; background: var(--desk-border); content: ""; }
+.client-desk-packet-node.is-complete:not(:last-child)::after { background: var(--desk-success); }
+.client-desk-packet-node-number { z-index: 1; display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--desk-border); border-radius: 50%; background: var(--desk-bg); font: 600 .78rem var(--mono); }
+.client-desk-packet-node.is-active { color: var(--desk-text); }
+.client-desk-packet-node.is-active .client-desk-packet-node-number { border-color: var(--desk-accent); background: var(--desk-accent); color: #07111a; animation: client-desk-packet-pulse 1.7s ease-in-out infinite; }
+.client-desk-packet-node.is-complete .client-desk-packet-node-number { border-color: var(--desk-success); color: var(--desk-success); }
+.client-desk-packet-node strong { max-width: 12rem; font-size: .85rem; }
+.client-desk-packet-explanation { min-height: 5rem; padding: .85rem 1rem; border-left: 3px solid var(--desk-accent); border-radius: 0 var(--desk-radius) var(--desk-radius) 0; background: var(--desk-bg); }
+.client-desk-packet-explanation p { margin: .25rem 0 0; color: var(--desk-muted); }
+.client-desk-study-table-wrap { max-width: 100%; overflow-x: auto; }
+.client-desk-study-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.client-desk-study-table th, .client-desk-study-table td { min-width: 7rem; padding: .6rem .7rem; border: 1px solid var(--desk-border); text-align: left; vertical-align: top; }
+.client-desk-study-table th { background: var(--desk-bg); color: var(--desk-text); font-weight: 700; }
+.client-desk-study-table td { color: var(--desk-muted); }
+.client-desk-study-table tr:nth-child(even) td { background: color-mix(in srgb, var(--desk-bg) 55%, transparent); }
+.client-desk-subnet-result { display: grid; gap: .45rem; margin-top: .9rem; }
+.client-desk-subnet-result p { margin: 0; }
+.client-desk-subnet-bits { display: grid; grid-template-columns: repeat(32, minmax(1rem, 1fr)); min-width: 34rem; overflow: hidden; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); }
+.client-desk-subnet-result { overflow-x: auto; }
+.client-desk-subnet-bits span { padding: .35rem 0; font: 600 .7rem var(--mono); text-align: center; }
+.client-desk-subnet-bits span:nth-child(8n + 1) { border-left: 2px solid var(--desk-bg); }
+.client-desk-subnet-bits .is-network-bit, .client-desk-network-legend { background: rgba(29, 155, 240, .2); color: var(--desk-accent-text); }
+.client-desk-subnet-bits .is-host-bit, .client-desk-host-legend { background: rgba(114, 214, 160, .16); color: var(--desk-success); }
+.client-desk-network-legend, .client-desk-host-legend { display: inline-block; padding: .1rem .35rem; border-radius: .25rem; font-size: .78rem; }
+@keyframes client-desk-packet-pulse {
+  50% { box-shadow: 0 0 0 .4rem rgba(29, 155, 240, .16); }
+}
 .client-desk-study-layout { display: grid; gap: .65rem; }
 .client-desk-checkline.is-correct { color: var(--desk-success); }
 .client-desk-checkline.is-incorrect { color: var(--desk-danger); }
 
+@media (max-width: 640px) {
+  .client-desk-packet-path { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .client-desk-packet-node { grid-template-columns: 2rem minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; }
+  .client-desk-packet-node:not(:last-child)::after { top: 2rem; left: 1rem; width: 2px; height: calc(100% + .75rem); }
+  .client-desk-packet-node strong { max-width: none; }
+}
 @media (max-width: 540px) {
   .client-desk-account-choice { grid-template-columns: minmax(0, 1fr); }
   .client-desk-summary-strip > article { align-items: flex-start; flex-direction: column; }

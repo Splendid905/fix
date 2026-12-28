@@ -41,7 +41,14 @@
     activeLesson: 0,
     activeCategory: 'all',
     quizAnswers: {},
-    quizSubmitted: false
+    quizSubmitted: false,
+    packetScenario: 'web',
+    packetStep: 0,
+    explainerLesson: 0,
+    explainerScene: 0,
+    explainerPlaying: false,
+    explainerSpeed: 1,
+    explainerTimer: null
   };
   var categories = [
     ['web', 'Web development'],
@@ -1975,6 +1982,128 @@
     ];
   }
 
+  function networkExplainers() {
+    return [
+      {
+        key: 'packet',
+        label: 'How a packet travels',
+        duration: 'About 60 seconds',
+        scenes: [
+          ['Request starts', 'Your laptop creates a request and checks whether the destination is local or remote.', 'A laptop begins a web request and compares the destination IP with its own subnet.'],
+          ['Address resolution', 'At the local network, ARP or NDP resolves the required next-hop MAC address.', 'The local link discovers the hardware address needed to deliver the frame to the next hop.'],
+          ['Layer 2 delivery', 'The switch uses its MAC address table to forward the frame toward the gateway or destination.', 'The access switch moves the frame by MAC address. It does not choose the IP route.'],
+          ['Layer 3 routing', 'The router evaluates routes and forwards the packet toward the destination network.', 'Routers make IP forwarding decisions. The reply follows a route back to the original subnet.']
+        ]
+      },
+      {
+        key: 'dhcp',
+        label: 'DHCP in four steps',
+        duration: 'About 45 seconds',
+        scenes: [
+          ['Discover', 'The client broadcasts a request because it does not yet have an IP address.', 'A new host needs an address, mask, gateway, DNS server, and other lease information.'],
+          ['Offer', 'A DHCP server offers an available address and the matching network configuration.', 'The offer includes lease terms and configuration; it is not yet confirmed by the client.'],
+          ['Request', 'The client explicitly requests the offered address, identifying the server it selected.', 'The request makes the configuration choice clear when more than one DHCP server is reachable.'],
+          ['Acknowledge', 'The server confirms the lease and the client begins using its IP configuration.', 'The host should verify connectivity and release or renew the lease according to network policy.']
+        ]
+      },
+      {
+        key: 'subnet',
+        label: 'Subnetting made visual',
+        duration: 'About 50 seconds',
+        scenes: [
+          ['Split the address', 'An IPv4 address is 32 bits. The prefix length marks the network boundary.', 'The prefix is the number of leading network bits. The rest of the address is available for hosts.'],
+          ['Apply the mask', 'AND the IP address with the subnet mask to calculate the network address.', 'With /24, the first 24 bits are fixed for the network and the final 8 bits identify hosts.'],
+          ['Find the limits', 'The lowest address is the network; the highest is the broadcast in a typical IPv4 subnet.', 'Usable host addresses sit between the network and broadcast addresses.'],
+          ['Choose the right size', 'A /26 provides 64 total addresses and 62 usable hosts; a /27 provides 30 usable hosts.', 'Subtract 2 for the network and broadcast addresses, unless point-to-point conventions explicitly differ.']
+        ]
+      },
+      {
+        key: 'troubleshoot',
+        label: 'Troubleshoot without guessing',
+        duration: 'About 55 seconds',
+        scenes: [
+          ['Identify', 'Gather symptoms, affected users, scope, and the most recent changes.', 'Start with evidence and define exactly what works, what does not, and for whom.'],
+          ['Establish a theory', 'Choose the simplest likely cause based on the symptoms and network layers.', 'Separate configuration, cabling, addressing, DNS, routing, and service problems logically.'],
+          ['Test', 'Use a safe, scoped test that confirms or rejects the theory.', 'Change one variable at a time. Escalate before risking a wider outage.'],
+          ['Verify and document', 'Confirm full functionality, apply prevention, and record the result.', 'A fix is complete only after testing, stakeholder confirmation, and documentation.']
+        ]
+      }
+    ];
+  }
+
+  function stopStudentExplainer() {
+    if (studentCourseState.explainerTimer) window.clearInterval(studentCourseState.explainerTimer);
+    studentCourseState.explainerTimer = null;
+    studentCourseState.explainerPlaying = false;
+  }
+
+  function startStudentExplainer() {
+    stopStudentExplainer();
+    studentCourseState.explainerPlaying = true;
+    var explainer = networkExplainers()[studentCourseState.explainerLesson];
+    studentCourseState.explainerTimer = window.setInterval(function () {
+      if (studentCourseState.explainerScene >= explainer.scenes.length - 1) {
+        stopStudentExplainer();
+        renderDashboard();
+        return;
+      }
+      studentCourseState.explainerScene++;
+      renderDashboard();
+    }, Math.round(2800 / studentCourseState.explainerSpeed));
+  }
+
+  function renderStudentExplainerVisual(explainer, sceneIndex) {
+    if (explainer.key === 'dhcp') {
+      var dhcpNodes = ['Discover', 'Offer', 'Request', 'Acknowledge'];
+      return '<div class="client-desk-explainer-flow" aria-label="DHCP DORA exchange">' + dhcpNodes.map(function (node, index) {
+        var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
+        return '<div class="client-desk-explainer-node' + state + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></div>';
+      }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
+    }
+    if (explainer.key === 'subnet') {
+      var prefix = sceneIndex === 0 ? 16 : 24;
+      var bits = Array.from({ length: 32 }, function (_, index) {
+        return '<span class="' + (index < prefix ? 'is-network-bit' : 'is-host-bit') + '">' + (sceneIndex === 3 && index >= prefix ? (index % 2) : (index % 10).toString()) + '</span>';
+      }).join('');
+      return '<div class="client-desk-explainer-subnet"><div class="client-desk-subnet-bits" role="img" aria-label="IPv4 bit split">' + bits + '</div><p><span class="client-desk-network-legend">Network ' + prefix + ' bits</span> <span class="client-desk-host-legend">Host ' + (32 - prefix) + ' bits</span></p></div>';
+    }
+    if (explainer.key === 'troubleshoot') {
+      var troubleNodes = ['Identify', 'Theory', 'Test', 'Verify', 'Document'];
+      var troubleIndex = Math.min(sceneIndex + (sceneIndex === 3 ? 1 : 0), troubleNodes.length - 1);
+      return '<div class="client-desk-explainer-flow client-desk-troubleshoot-flow" aria-label="Troubleshooting workflow">' + troubleNodes.map(function (node, index) {
+        var state = index < troubleIndex ? ' is-complete' : index === troubleIndex ? ' is-active' : '';
+        return '<div class="client-desk-explainer-node' + state + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></div>';
+      }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
+    }
+    var packetNodes = ['Laptop', 'Switch', 'Router', 'Server'];
+    return '<div class="client-desk-explainer-flow client-desk-packet-flow" aria-label="Packet path">' + packetNodes.map(function (node, index) {
+      var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
+      return '<div class="client-desk-explainer-node' + state + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></div>';
+    }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
+  }
+
+  function renderStudentExplainer() {
+    var explainers = networkExplainers();
+    var explainer = explainers[studentCourseState.explainerLesson] || explainers[0];
+    var sceneIndex = Math.min(studentCourseState.explainerScene, explainer.scenes.length - 1);
+    var scene = explainer.scenes[sceneIndex];
+    var lessonButtons = explainers.map(function (item, index) {
+      return '<button type="button" class="btn ' + (index === studentCourseState.explainerLesson ? '' : 'ghost') + '" data-action="explainer-lesson" data-explainer-index="' + index + '" aria-pressed="' + (index === studentCourseState.explainerLesson) + '">' + escapeHtml(item.label) + '</button>';
+    }).join('');
+    var timeline = explainer.scenes.map(function (item, index) {
+      return '<button type="button" class="client-desk-explainer-timeline-step ' + (index < sceneIndex ? 'is-complete' : index === sceneIndex ? 'is-active' : '') + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-label="Scene ' + (index + 1) + ': ' + escapeHtml(item[0]) + '" ' + (index === sceneIndex ? 'aria-current="step"' : '') + '><span>' + (index + 1) + '</span></button>';
+    }).join('');
+    var progress = ((sceneIndex + 1) / explainer.scenes.length * 100).toFixed(0);
+    return '<section class="client-desk-card client-desk-explainer" aria-labelledby="student-explainer-title">' +
+      '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Animated concept lesson · ' + escapeHtml(explainer.duration) + '</p><h3 id="student-explainer-title">Learning Studio</h3><p class="client-desk-footnote">Play a short visual explanation, then jump to any step.</p></div></div>' +
+      '<div class="client-desk-study-controls" role="group" aria-label="Choose an animated lesson">' + lessonButtons + '</div>' +
+      '<div class="client-desk-explainer-stage">' + renderStudentExplainerVisual(explainer, sceneIndex) +
+      '<div class="client-desk-explainer-caption" aria-live="polite"><p class="client-desk-kicker">Scene ' + (sceneIndex + 1) + ' of ' + explainer.scenes.length + ' · ' + escapeHtml(scene[0]) + '</p><h4>' + escapeHtml(scene[0]) + '</h4><p>' + escapeHtml(scene[1]) + '</p><details><summary>Why this matters</summary><p>' + escapeHtml(scene[2]) + '</p></details></div></div>' +
+      '<div class="client-desk-explainer-player"><div class="client-desk-explainer-timeline" aria-label="Lesson scenes">' + timeline + '</div><div class="client-desk-progress-track" aria-label="' + progress + ' percent of lesson"><span style="width:' + progress + '%"></span></div>' +
+      '<div class="client-desk-explainer-controls"><button type="button" class="btn ghost" data-action="explainer-prev" ' + (sceneIndex === 0 ? 'disabled' : '') + '>Previous</button><button type="button" class="btn" data-action="explainer-play" aria-pressed="' + studentCourseState.explainerPlaying + '">' + (studentCourseState.explainerPlaying ? 'Pause' : 'Play') + '</button><button type="button" class="btn ghost" data-action="explainer-next" ' + (sceneIndex === explainer.scenes.length - 1 ? 'disabled' : '') + '>Next</button>' +
+      '<label class="client-desk-speed-control">Speed<select data-action="explainer-speed" aria-label="Playback speed"><option value="0.75" ' + (studentCourseState.explainerSpeed === 0.75 ? 'selected' : '') + '>0.75×</option><option value="1" ' + (studentCourseState.explainerSpeed === 1 ? 'selected' : '') + '>1×</option><option value="1.25" ' + (studentCourseState.explainerSpeed === 1.25 ? 'selected' : '') + '>1.25×</option><option value="1.5" ' + (studentCourseState.explainerSpeed === 1.5 ? 'selected' : '') + '>1.5×</option></select></label></div></div></section>';
+  }
+
   function studentProgressKey() {
     return 'fixerctrl.student-progress.' + (activeProfile ? activeProfile.id : 'guest');
   }
@@ -2000,7 +2129,7 @@
     return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Free launch access</p><h2>CompTIA Network+ N10-009</h2><p class="client-desk-footnote">Exam preparation for networking fundamentals, infrastructure, operations, security, and troubleshooting.</p></div><a class="btn" href="#portal-course" data-portal-page="course">Continue course</a></div>' +
       '<section class="client-desk-summary-strip" aria-label="Study summary"><article><span>Progress</span><strong>' + percent + '%</strong></article><article><span>Modules completed</span><strong>' + completed.length + '/' + modules.length + '</strong></article><article><span>Exam mode</span><strong>Free</strong></article></section>' +
       '<section class="client-desk-card"><h3>Continue studying</h3><p><strong>' + escapeHtml(next[0]) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(next[1]) + '</p><a class="btn ghost" href="#portal-course" data-portal-page="course">Open learning area</a></section>' +
-      '<section class="client-desk-card"><h3>This week’s recommended plan</h3><ol><li>Complete IP addressing and subnetting practice</li><li>Review common ports and protocols</li><li>Take one timed 25-question practice exam</li><li>Revisit every incorrect answer and document the reason</li></ol></section>';
+      '<section class="client-desk-card"><h3>This week’s recommended plan</h3><ol><li>Complete IP addressing and subnetting practice</li><li>Review common ports and protocols</li><li>Take the 12-question scenario knowledge check</li><li>Revisit every incorrect answer and document the reason</li></ol></section>';
   }
 
   function renderStudentCourse() {
@@ -2010,17 +2139,74 @@
       var done = completed.indexOf(index) !== -1;
       return '<article class="client-desk-card"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Module ' + (index + 1) + ' / ' + module[2] + '</p><h3>' + escapeHtml(module[0]) + '</h3><p>' + escapeHtml(module[1]) + '</p></div><strong>' + (done ? 'Completed' : 'Not started') + '</strong></div><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-module" data-module-index="' + index + '">' + (done ? 'Mark incomplete' : 'Mark complete') + '</button></article>';
     }).join('');
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Complete modules in order or jump to the topic you need.</p></div></div><div class="client-desk-service-grid">' + cards + '</div>';
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Complete modules in order or jump to the topic you need.</p></div></div>' + renderPacketJourney() + '<div class="client-desk-service-grid">' + cards + '</div>';
+  }
+
+  function packetJourneyScenarios() {
+    return {
+      web: {
+        label: 'Open a website',
+        steps: [
+          ['Your laptop', 'The browser asks DNS for the site address, then creates an HTTPS request.'],
+          ['Access switch', 'The switch forwards the Ethernet frame toward the router using its MAC address table.'],
+          ['Default gateway', 'The router checks the destination IP, chooses a route, and forwards traffic off the local network.'],
+          ['Web server', 'The server replies; return traffic follows routing back to your laptop. HTTPS protects the session contents.']
+        ]
+      },
+      lan: {
+        label: 'Reach a local device',
+        steps: [
+          ['Your laptop', 'The destination is on the same IP subnet, so traffic can stay on the local network.'],
+          ['Access switch', 'The switch learns the source MAC address and forwards the frame toward the destination MAC.'],
+          ['Destination device', 'The local device receives the request. The router is not needed for same-subnet traffic.'],
+          ['Your laptop', 'The reply returns across the switch. If the destination were on another subnet, the gateway would be needed.']
+        ]
+      },
+      remote: {
+        label: 'Reach another network',
+        steps: [
+          ['Your laptop', 'The subnet mask shows the destination is remote, so the packet is sent to the configured gateway.'],
+          ['Access switch', 'Layer 2 switching carries the frame to the gateway while the destination IP remains the remote host.'],
+          ['Router', 'The router compares routes, selects a next hop, and forwards the packet toward the destination network.'],
+          ['Remote network', 'Routers deliver the packet to the destination network; replies use a route back to your subnet.']
+        ]
+      }
+    };
+  }
+
+  function renderPacketJourney() {
+    var scenarios = packetJourneyScenarios();
+    var scenario = scenarios[studentCourseState.packetScenario] || scenarios.web;
+    var stepIndex = Math.min(studentCourseState.packetStep, scenario.steps.length - 1);
+    var steps = scenario.steps.map(function (step, index) {
+      var state = index < stepIndex ? ' is-complete' : index === stepIndex ? ' is-active' : '';
+      return '<li class="client-desk-packet-node' + state + '"' + (index === stepIndex ? ' aria-current="step"' : '') + '><span class="client-desk-packet-node-number">' + (index + 1) + '</span><strong>' + escapeHtml(step[0]) + '</strong></li>';
+    }).join('');
+    var scenarioButtons = Object.keys(scenarios).map(function (key) {
+      return '<button type="button" class="btn ' + (key === studentCourseState.packetScenario ? '' : 'ghost') + '" data-action="packet-scenario" data-scenario="' + key + '" aria-pressed="' + (key === studentCourseState.packetScenario) + '">' + escapeHtml(scenarios[key].label) + '</button>';
+    }).join('');
+    return '<section class="client-desk-card client-desk-packet-lab" aria-labelledby="packet-lab-title"><div class="client-desk-page-heading"><div><p class="client-desk-kicker">Interactive network lab</p><h3 id="packet-lab-title">Follow a packet</h3><p class="client-desk-footnote">Choose a situation, then step through what switches and routers do. This is a conceptual model, not live network traffic.</p></div></div><div class="client-desk-study-controls" role="group" aria-label="Packet journey scenario">' + scenarioButtons + '</div><ol class="client-desk-packet-path" aria-label="Packet path">' + steps + '</ol><div class="client-desk-packet-explanation" aria-live="polite"><strong>Step ' + (stepIndex + 1) + ': ' + escapeHtml(scenario.steps[stepIndex][0]) + '</strong><p>' + escapeHtml(scenario.steps[stepIndex][1]) + '</p></div><div class="client-desk-study-controls"><button type="button" class="btn" data-action="packet-next">' + (stepIndex === scenario.steps.length - 1 ? 'Restart journey' : 'Next hop') + '</button></div></section>';
+  }
+
+  function networkPracticeQuestions() {
+    return [
+      ['A workstation can reach devices on its LAN but not remote networks. Which setting should you check first?', ['Default gateway', 'DNS suffix', 'Screen resolution', 'Loopback address'], 0, 'The default gateway forwards traffic to other IP networks.'],
+      ['Which device forwards traffic between IP subnets?', ['Hub', 'Layer 2 switch', 'Router', 'Repeater'], 2, 'Routers make forwarding decisions using Layer 3 addresses and routing information.'],
+      ['A user enters a hostname and receives the wrong IP address. Which service is the most likely cause?', ['DHCP', 'DNS', 'NTP', 'SNMP'], 1, 'DNS resolves hostnames to records such as IPv4 A and IPv6 AAAA addresses.'],
+      ['How many usable host addresses are in a typical IPv4 /27 subnet?', ['14', '30', '32', '62'], 1, 'A /27 leaves 5 host bits: 2^5 addresses, minus network and broadcast, gives 30 usable hosts.'],
+      ['Which protocol automatically leases IP configuration to clients?', ['DHCP', 'DNS', 'SSH', 'LDAP'], 0, 'DHCP provides settings such as an address, mask, gateway, and DNS servers.'],
+      ['Which Wi-Fi security option is the strongest choice here for a modern personal network?', ['WEP', 'WPA (TKIP)', 'WPA2/WPA3 with AES', 'Open authentication'], 2, 'Use modern WPA2 or WPA3 with AES; WEP and TKIP are obsolete and open networks lack link encryption.'],
+      ['A technician needs encrypted command-line administration of a network device. Which protocol should be used?', ['Telnet', 'FTP', 'SSH', 'TFTP'], 2, 'SSH encrypts remote terminal sessions; Telnet sends data without encryption.'],
+      ['Which cable type is least susceptible to electromagnetic interference over long distances?', ['Unshielded copper', 'Multimode fiber', 'Single-mode fiber', 'Coaxial patch cable'], 2, 'Single-mode fiber carries light over long distances and is immune to electromagnetic interference.'],
+      ['Users report intermittent slowness. Which measurement helps establish normal network behavior for comparison?', ['Baseline', 'VLAN ID', 'Default route', 'MTU only'], 0, 'A performance baseline records normal behavior so changes and anomalies can be identified.'],
+      ['A host has an APIPA address beginning with 169.254. Which service should you investigate?', ['DHCP', 'NTP', 'SMTP', 'SNMP'], 0, 'An IPv4 link-local/APIPA address commonly indicates the host did not receive a DHCP lease.'],
+      ['Which command-line tool is best suited to test basic reachability and round-trip time?', ['ping', 'net use', 'format', 'nslookup'], 0, 'Ping uses ICMP echo messages to test reachability and report round-trip time when permitted.'],
+      ['After implementing a network fix, what should the technician do next?', ['Close the ticket immediately', 'Verify full functionality and document the result', 'Change unrelated settings', 'Skip the user confirmation'], 1, 'Troubleshooting concludes with verification, user confirmation where appropriate, and documentation.']
+    ];
   }
 
   function renderPractice() {
-    var questions = [
-      ['Which device forwards traffic between VLANs at OSI Layer 3?', ['Switch', 'Router', 'Hub', 'Repeater'], 1],
-      ['Which protocol maps a domain name to an IP address?', ['DHCP', 'DNS', 'NTP', 'SNMP'], 1],
-      ['What is the default subnet mask for a /24 IPv4 network?', ['255.255.0.0', '255.255.255.0', '255.0.0.0', '255.255.255.128'], 1],
-      ['Which troubleshooting step comes after identifying the problem?', ['Test the theory', 'Establish a theory', 'Implement the solution', 'Document findings'], 1],
-      ['Which tool captures and analyzes network packets?', ['Wireshark', 'Traceroute', 'dig', 'ping'], 0]
-    ];
+    var questions = networkPracticeQuestions();
     var questionMarkup = questions.map(function (question, index) {
       var answer = studentCourseState.quizAnswers[index];
       var options = question[1].map(function (option, optionIndex) {
@@ -2028,32 +2214,118 @@
         var incorrect = studentCourseState.quizSubmitted && answer === optionIndex && optionIndex !== question[2];
         return '<label class="client-desk-checkline' + (correct ? ' is-correct' : '') + (incorrect ? ' is-incorrect' : '') + '"><input type="radio" name="practice-' + index + '" value="' + optionIndex + '" ' + (answer === optionIndex ? 'checked' : '') + (studentCourseState.quizSubmitted ? ' disabled' : '') + '> ' + escapeHtml(option) + '</label>';
       }).join('');
-      return '<article class="client-desk-card"><h3>' + (index + 1) + '. ' + escapeHtml(question[0]) + '</h3>' + options + '</article>';
+      var explanation = studentCourseState.quizSubmitted
+        ? '<p class="client-desk-footnote">' + escapeHtml(question[3]) + '</p>'
+        : '';
+      return '<article class="client-desk-card"><h3>' + (index + 1) + '. ' + escapeHtml(question[0]) + '</h3>' + options + explanation + '</article>';
     }).join('');
     var score = 0;
     if (studentCourseState.quizSubmitted) {
       questions.forEach(function (question, index) { if (studentCourseState.quizAnswers[index] === question[2]) score++; });
     }
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Practice tools</p><h2>Knowledge Check</h2><p class="client-desk-footnote">A short N10-009 scenario set. Use the subnetting calculator and flashcards for more practice.</p></div></div>' +
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Practice tools</p><h2>Knowledge Check</h2><p class="client-desk-footnote">Answer 12 scenario questions across networking, implementation, operations, security, and troubleshooting. Review each explanation after submitting.</p></div></div>' +
       '<form data-action="practice-quiz" class="client-desk-study-layout">' + questionMarkup + '<button class="btn" type="submit" ' + (studentCourseState.quizSubmitted ? 'disabled' : '') + '>Submit answers</button><p class="client-desk-form-status" data-portal-status aria-live="polite">' + (studentCourseState.quizSubmitted ? 'Score: ' + score + ' / ' + questions.length : '') + '</p></form>' +
-      '<section class="client-desk-card"><h3>Subnetting Calculator</h3><p class="client-desk-footnote">Enter a CIDR prefix and calculate the address range conceptually.</p><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="ipv4Address">IPv4 address</label><input id="ipv4Address" name="ipv4Address" type="text" placeholder="192.168.10.45"></div><div class="field"><label class="client-desk-label" for="cidrPrefix">Prefix length</label><input id="cidrPrefix" name="cidrPrefix" type="number" min="1" max="32" value="24"></div></div><button class="btn ghost" type="button" data-action="calculate-subnet">Calculate</button><p data-subnet-result class="client-desk-footnote" aria-live="polite"></p></section>';
+      '<section class="client-desk-card"><h3>Subnetting Visualizer</h3><p class="client-desk-footnote">Enter an IPv4 address and prefix. The highlighted bits show which bits identify the network and which remain for hosts.</p><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="ipv4Address">IPv4 address</label><input id="ipv4Address" name="ipv4Address" type="text" placeholder="192.168.10.45"></div><div class="field"><label class="client-desk-label" for="cidrPrefix">Prefix length</label><input id="cidrPrefix" name="cidrPrefix" type="number" min="1" max="32" value="24"></div></div><button class="btn ghost" type="button" data-action="calculate-subnet">Visualize subnet</button><div data-subnet-result class="client-desk-subnet-result" aria-live="polite"></div></section>';
+  }
+
+  function renderStudyTable(headers, rows) {
+    return '<div class="client-desk-study-table-wrap"><table class="client-desk-study-table"><thead><tr>' + headers.map(function (header) {
+      return '<th scope="col">' + escapeHtml(header) + '</th>';
+    }).join('') + '</tr></thead><tbody>' + rows.map(function (row) {
+      return '<tr>' + row.map(function (cell) { return '<td>' + escapeHtml(cell) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table></div>';
   }
 
   function renderResources() {
     var flashcards = [
-      ['DNS', 'Translates names to addresses'],
-      ['DHCP', 'Automatically provides network configuration'],
-      ['SSH', 'Encrypted remote administration'],
-      ['SNMP', 'Network device monitoring'],
-      ['OSI Layer 3', 'Network layer: routing and IP addressing'],
-      ['VLAN', 'Logically segments switch networks']
+      ['DNS', 'Resolves hostnames to records such as A (IPv4), AAAA (IPv6), and MX (mail exchange).'],
+      ['DHCP', 'Leases IP configuration to clients; DORA is Discover, Offer, Request, Acknowledge.'],
+      ['Default gateway', 'The local router address a host uses to reach a different IP subnet.'],
+      ['Subnet mask', 'Separates network bits from host bits; the prefix length counts the network bits.'],
+      ['ARP', 'Maps a known local IPv4 address to a MAC address on the local link.'],
+      ['NDP', 'IPv6 Neighbor Discovery handles neighbor and router discovery; it replaces ARP functions.'],
+      ['VLAN', 'A logical Layer 2 broadcast domain; inter-VLAN communication requires Layer 3 routing.'],
+      ['Trunk port', 'Carries traffic for multiple VLANs between network devices, commonly using 802.1Q tags.'],
+      ['STP', 'Spanning Tree Protocol prevents Layer 2 loops by blocking redundant paths.'],
+      ['NAT', 'Translates address information between networks; PAT lets many private hosts share an address.'],
+      ['MTU', 'The largest packet/frame payload a link supports; mismatches can cause fragmentation or drops.'],
+      ['PoE', 'Power over Ethernet supplies compatible devices such as access points and phones over copper.'],
+      ['SSID', 'The advertised or configured name of a wireless network.'],
+      ['RADIUS', 'Centralized AAA service commonly used for network access authentication.'],
+      ['SNMP', 'Monitors and manages network devices; use secure SNMPv3 where supported.'],
+      ['Syslog', 'Standard message logging used to collect and review device events.'],
+      ['RTO / RPO', 'Recovery Time Objective is the target restore time; Recovery Point Objective is acceptable data loss.'],
+      ['Zero trust', 'Continuously verify identity and access; do not treat network location alone as trust.']
+    ];
+    var examDomains = [
+      ['Networking Concepts', '23%', 'OSI/TCP-IP, addressing, ports, services, cloud concepts'],
+      ['Network Implementation', '20%', 'Cabling, switching, routing, wireless, physical installations'],
+      ['Network Operations', '19%', 'Documentation, monitoring, configuration, availability, recovery'],
+      ['Network Security', '14%', 'Segmentation, access control, hardening, common threats'],
+      ['Network Troubleshooting', '24%', 'Methodology, tools, symptoms, and corrective actions']
+    ];
+    var ports = [
+      ['20/21', 'FTP data/control', 'TCP', 'File transfer; plaintext unless secured separately'],
+      ['22', 'SSH / SFTP', 'TCP', 'Encrypted administration and file transfer'],
+      ['23', 'Telnet', 'TCP', 'Unencrypted remote terminal; avoid for administration'],
+      ['25', 'SMTP', 'TCP', 'Mail transfer between servers'],
+      ['53', 'DNS', 'TCP/UDP', 'Name resolution; UDP common, TCP also used'],
+      ['67/68', 'DHCPv4', 'UDP', 'Server/client address configuration'],
+      ['69', 'TFTP', 'UDP', 'Simple file transfer, no authentication'],
+      ['80', 'HTTP', 'TCP', 'Web traffic without transport encryption'],
+      ['110', 'POP3', 'TCP', 'Mail retrieval'],
+      ['123', 'NTP', 'UDP', 'Clock synchronization'],
+      ['143', 'IMAP', 'TCP', 'Mail access and synchronization'],
+      ['161/162', 'SNMP', 'UDP', 'Queries / traps and notifications'],
+      ['179', 'BGP', 'TCP', 'Routing between autonomous systems'],
+      ['389', 'LDAP', 'TCP/UDP', 'Directory access'],
+      ['443', 'HTTPS', 'TCP', 'Encrypted web traffic'],
+      ['445', 'SMB', 'TCP', 'Windows file and printer sharing'],
+      ['514', 'Syslog', 'UDP (common)', 'Log message delivery; implementations may support TCP/TLS'],
+      ['587', 'SMTP submission', 'TCP', 'Client mail submission'],
+      ['636', 'LDAPS', 'TCP', 'LDAP over TLS'],
+      ['993/995', 'IMAPS / POP3S', 'TCP', 'Encrypted mail access / retrieval'],
+      ['1812/1813', 'RADIUS', 'UDP', 'Authentication / accounting'],
+      ['3389', 'RDP', 'TCP/UDP', 'Remote Desktop']
+    ];
+    var wireless = [
+      ['802.11a', '5 GHz', 'Up to 54 Mbps', 'Legacy; OFDM'],
+      ['802.11b', '2.4 GHz', 'Up to 11 Mbps', 'Legacy; longer reach, more interference'],
+      ['802.11g', '2.4 GHz', 'Up to 54 Mbps', 'Legacy; backward-compatible with 802.11b'],
+      ['802.11n (Wi-Fi 4)', '2.4 / 5 GHz', 'Up to 600 Mbps', 'MIMO; channel bonding'],
+      ['802.11ac (Wi-Fi 5)', '5 GHz', 'Multi-gigabit theoretical', 'Wider channels; MU-MIMO in later waves'],
+      ['802.11ax (Wi-Fi 6/6E)', '2.4 / 5 / 6 GHz', 'Higher efficiency', 'OFDMA; 6E adds 6 GHz band support'],
+      ['802.11be (Wi-Fi 7)', '2.4 / 5 / 6 GHz', 'Very high throughput', 'Multi-Link Operation; newer generation']
+    ];
+    var media = [
+      ['Cat 5e / Cat 6 copper', 'RJ-45 / 8P8C', 'Ethernet access links; distance and speed depend on category and installation'],
+      ['Single-mode fiber', 'LC / SC', 'Long-distance, high-bandwidth links; narrow light path'],
+      ['Multimode fiber', 'LC / SC', 'Shorter building/campus links; larger core'],
+      ['Coaxial', 'F-type / BNC', 'Cable broadband and some legacy video/network uses'],
+      ['Plenum-rated cable', 'Varies', 'Jacket material suited to plenum spaces; follow local fire/building code'],
+      ['Straight-through / crossover', 'RJ-45 / 8P8C', 'Modern auto-MDI/MDIX often removes the need for crossover']
+    ];
+    var tools = [
+      ['ipconfig / ifconfig / ip', 'Inspect local address and interface configuration'],
+      ['ping', 'Test reachability and round-trip time with ICMP (when allowed)'],
+      ['tracert / traceroute', 'Show the routed path and where responses stop'],
+      ['nslookup / dig', 'Query DNS records and troubleshoot name resolution'],
+      ['arp -a / ip neigh', 'Inspect IPv4/neighbor address-to-MAC mappings'],
+      ['route / ip route', 'Inspect the local routing table and default route'],
+      ['netstat / ss', 'Inspect connections, listening ports, and socket state'],
+      ['Wireshark / tcpdump', 'Capture packets for protocol-level analysis; capture only with authorization']
     ];
     return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Quick reference</p><h2>Study Resources</h2><p class="client-desk-footnote">Practical notes for ports, protocols, troubleshooting, and subnetting.</p></div></div>' +
-      '<section class="client-desk-card"><h3>Common Ports</h3><div class="client-desk-resource-table"><strong>20/21 FTP</strong><strong>22 SSH/SFTP</strong><strong>25 SMTP</strong><strong>53 DNS</strong><strong>67/68 DHCP</strong><strong>80 HTTP</strong><strong>110 POP3</strong><strong>123 NTP</strong><strong>143 IMAP</strong><strong>443 HTTPS</strong><strong>445 SMB</strong><strong>3389 RDP</strong></div></section>' +
-      '<section class="client-desk-card"><h3>Troubleshooting Methodology</h3><ol><li>Identify the problem</li><li>Establish a theory</li><li>Test the theory</li><li>Establish a plan of action</li><li>Implement the solution or escalate</li><li>Verify functionality</li><li>Document findings</li></ol></section>' +
-      '<section class="client-desk-card"><h3>Flashcards</h3><div class="client-desk-service-grid">' + flashcards.map(function (card) {
+      '<section class="client-desk-card"><h3>Exam blueprint</h3><p class="client-desk-footnote">Use these domain weights to balance revision; always compare with the current official exam objectives.</p>' + renderStudyTable(['Domain', 'Approx. weight', 'What to review'], examDomains) + '</section>' +
+      '<section class="client-desk-card"><h3>Ports and protocols</h3><p class="client-desk-footnote">Memorize the service, transport, and why a technician would encounter each port.</p>' + renderStudyTable(['Port', 'Service', 'Transport', 'Purpose / exam note'], ports) + '</section>' +
+      '<section class="client-desk-card"><h3>Wireless standards</h3>' + renderStudyTable(['Standard', 'Band', 'Performance', 'Key idea'], wireless) + '</section>' +
+      '<section class="client-desk-card"><h3>Cabling and media</h3>' + renderStudyTable(['Media', 'Connector / type', 'Practical use'], media) + '</section>' +
+      '<section class="client-desk-card"><h3>Field tools</h3><p class="client-desk-footnote">Choose the least disruptive tool that can confirm or isolate the fault.</p>' + renderStudyTable(['Tool', 'Use'], tools) + '</section>' +
+      '<section class="client-desk-card"><h3>Troubleshooting workflow</h3><ol><li><strong>Identify</strong> the problem: gather symptoms, affected users, and recent changes.</li><li><strong>Establish a theory</strong> of probable cause, starting with the simplest likely cause.</li><li><strong>Test the theory</strong>; if it is wrong, make a new theory or escalate.</li><li><strong>Plan</strong> the fix, assess impact, and obtain approval when needed.</li><li><strong>Implement</strong> the solution or escalate with evidence.</li><li><strong>Verify</strong> full functionality and apply preventive measures where appropriate.</li><li><strong>Document</strong> findings, actions, outcomes, and lessons learned.</li></ol></section>' +
+      '<section class="client-desk-card"><h3>Core concepts</h3><div class="client-desk-service-grid">' + flashcards.map(function (card) {
         return '<details class="client-desk-card"><summary><strong>' + escapeHtml(card[0]) + '</strong></summary><p>' + escapeHtml(card[1]) + '</p></details>';
-      }).join('') + '</div></section>';
+      }).join('') + '</div></section>' +
+      '<p class="client-desk-footnote">Study aid only; this portal is not affiliated with or endorsed by CompTIA. Confirm objectives and exam details with the official source.</p>';
   }
 
   function renderStudentProgress() {
@@ -2567,6 +2839,18 @@
           button.className = 'btn ' + (button.dataset.accountType === accountType ? '' : 'ghost');
           button.setAttribute('aria-pressed', button.dataset.accountType === accountType ? 'true' : 'false');
         });
+      } else if (action === 'packet-scenario' || action === 'packet-next') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var scenarios = packetJourneyScenarios();
+        if (action === 'packet-scenario') {
+          if (!Object.prototype.hasOwnProperty.call(scenarios, target.dataset.scenario)) throw new Error('This packet scenario is unavailable.');
+          studentCourseState.packetScenario = target.dataset.scenario;
+          studentCourseState.packetStep = 0;
+        } else {
+          var scenarioLength = scenarios[studentCourseState.packetScenario].steps.length;
+          studentCourseState.packetStep = studentCourseState.packetStep >= scenarioLength - 1 ? 0 : studentCourseState.packetStep + 1;
+        }
+        renderDashboard();
       } else if (action === 'toggle-module') {
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
         var moduleIndex = Number(target.dataset.moduleIndex);
@@ -2585,8 +2869,8 @@
         if (!address || !prefix || !result) return;
         var validIpv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(address.value.trim());
         var cidr = Number(prefix.value);
-        if (!validIpv4 || cidr < 1 || cidr > 32) {
-          result.textContent = 'Enter a valid IPv4 address and prefix from 1 to 32.';
+        if (!validIpv4 || !Number.isInteger(cidr) || cidr < 1 || cidr > 32) {
+          result.textContent = 'Enter a valid IPv4 address and whole-number prefix from 1 to 32.';
           return;
         }
         var octets = address.value.trim().split('.').map(Number);
@@ -2599,7 +2883,17 @@
         var network = (ip & mask) >>> 0;
         var broadcast = (network | (~mask >>> 0)) >>> 0;
         function octetString(value) { return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255].join('.'); }
-        result.textContent = 'Network ' + octetString(network) + '/' + cidr + ' · Broadcast ' + octetString(broadcast) + ' · Usable hosts ' + (cidr >= 31 ? 0 : Math.pow(2, 32 - cidr) - 2);
+        var bitString = octets.map(function (octet) { return octet.toString(2).padStart(8, '0'); }).join('');
+        var bitMarkup = bitString.split('').map(function (bit, index) {
+          return '<span class="' + (index < cidr ? 'is-network-bit' : 'is-host-bit') + '">' + bit + '</span>';
+        }).join('');
+        var firstHost = cidr >= 31 ? network : network + 1;
+        var lastHost = cidr >= 31 ? broadcast : broadcast - 1;
+        var usableHosts = cidr === 32 ? 1 : cidr === 31 ? 2 : Math.pow(2, 32 - cidr) - 2;
+        var endAddressLabel = cidr === 31 ? 'Upper address' : cidr === 32 ? 'Range end' : 'Broadcast';
+        var networkAddressLabel = cidr === 32 ? 'Route address' : 'Network';
+        var subnetUse = cidr === 31 ? ' /31 point-to-point: both addresses are usable' : cidr === 32 ? ' /32 host route: one address' : '';
+        result.innerHTML = '<p><strong>' + networkAddressLabel + ':</strong> ' + octetString(network) + '/' + cidr + ' &nbsp; <strong>' + endAddressLabel + ':</strong> ' + octetString(broadcast) + '</p><div class="client-desk-subnet-bits" role="img" aria-label="Address bits; first ' + cidr + ' bits are network bits, remaining bits are host bits">' + bitMarkup + '</div><p class="client-desk-footnote"><span class="client-desk-network-legend">Network bits</span> &nbsp; <span class="client-desk-host-legend">Host bits</span> &nbsp; <strong>Subnet mask:</strong> ' + octetString(mask) + '</p><p><strong>Address range:</strong> ' + octetString(firstHost) + ' – ' + octetString(lastHost) + ' &nbsp; <strong>Usable addresses:</strong> ' + usableHosts + escapeHtml(subnetUse) + '</p>';
       } else if (action === 'project-view') {
         if (activeProfile.role !== 'owner' || !['list', 'board'].includes(target.dataset.view)) {
           throw new Error('This project view is unavailable.');
@@ -3260,7 +3554,7 @@
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
         var quizData = new FormData(form);
         studentCourseState.quizAnswers = {};
-        for (var questionIndex = 0; questionIndex < 5; questionIndex++) {
+        for (var questionIndex = 0; questionIndex < networkPracticeQuestions().length; questionIndex++) {
           var answer = quizData.get('practice-' + questionIndex);
           if (answer !== null) studentCourseState.quizAnswers[questionIndex] = Number(answer);
         }
