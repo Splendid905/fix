@@ -1281,12 +1281,16 @@
 .client-desk-explorer-brand p, .client-desk-explorer-brand h2 { margin: 0; }
 .client-desk-explorer-brand p, .client-desk-explorer-kicker { color: var(--desk-accent-text); font-size: .62rem; font-weight: 700; letter-spacing: .1em; }
 .client-desk-explorer-brand h2 { font-size: 1.15rem; line-height: 1.2; }
+.client-desk-explorer-brand div > span { color: var(--desk-muted); font-size: .65rem; }
 .client-desk-explorer-osi { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
 .client-desk-explorer-osi > span { width: 100%; color: var(--desk-muted); font-size: .61rem; letter-spacing: .1em; }
 .client-desk-explorer-layer-button, .client-desk-explorer-filter, .client-desk-explorer-view-button { min-width: 1.75rem; min-height: 1.8rem; padding: .2rem .42rem; border: 1px solid var(--desk-border); border-radius: 4px; background: transparent; color: var(--desk-muted); cursor: pointer; }
+.client-desk-explorer-filter { display: inline-flex; align-items: center; gap: .3rem; text-transform: uppercase; }
+.client-desk-explorer-filter small { color: inherit; font-size: .56rem; opacity: .8; }
 .client-desk-explorer-layer-button.is-active, .client-desk-explorer-filter.is-active, .client-desk-explorer-view-button.is-active { border-color: var(--desk-accent); background: var(--desk-accent); color: #07111a; }
 .client-desk-explorer-search { display: grid; gap: .2rem; }
-.client-desk-explorer-search label { color: var(--desk-muted); font-size: .64rem; }
+.client-desk-explorer-search label { display: flex; justify-content: space-between; gap: .4rem; color: var(--desk-muted); font-size: .64rem; }
+.client-desk-explorer-search kbd { padding: 0 .25rem; border: 1px solid var(--desk-border); border-radius: 3px; font: inherit; font-size: .58rem; }
 .client-desk-explorer-search input { width: 100%; min-height: 2rem; padding: .35rem .55rem; border: 1px solid var(--desk-border); border-radius: 5px; background: var(--desk-bg); color: var(--desk-text); }
 .client-desk-explorer-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr) minmax(14rem, 17rem); align-items: stretch; min-width: 0; }
 .client-desk-explorer-sidebar { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--desk-border); background: color-mix(in srgb, var(--desk-bg) 75%, var(--desk-surface)); }

@@ -2071,7 +2071,48 @@
     var dnsClient = ['router-dns', 'client-router'];
     var routerServer = ['client-router', 'router-server'];
     var serverClient = ['router-server', 'client-router'];
-    return [
+    var catalog = [
+      ['http', 'HTTP', 'Hypertext Transfer Protocol', 'application', 7, 'Hypertext Transfer Protocol'],
+      ['https', 'HTTPS', 'HTTP Secure', 'security', 7, 'HTTP Secure'],
+      ['websocket', 'WebSocket', 'Two-way web messaging', 'application', 7, 'Two-way web messaging'],
+      ['webrtc', 'WebRTC', 'Browser video calls', 'application', 7, 'Browser video calls'],
+      ['sip', 'SIP', 'Internet phone calls', 'application', 7, 'Internet phone calls'],
+      ['rtsp', 'RTSP', 'IP camera streams', 'application', 7, 'IP camera streams'],
+      ['rtmp', 'RTMP', 'Live streaming upload', 'application', 7, 'Live streaming upload'],
+      ['quic', 'QUIC', 'HTTP/3 over UDP', 'application', 4, 'HTTP/3 over UDP'],
+      ['tcp', 'TCP', 'Transmission Control Protocol', 'core', 4, 'Transmission Control Protocol'],
+      ['udp', 'UDP', 'User Datagram Protocol', 'core', 4, 'User Datagram Protocol'],
+      ['ip', 'IP', 'Internet Protocol', 'core', 3, 'Internet Protocol'],
+      ['bgp', 'BGP', 'Routing between networks', 'core', 3, 'Border Gateway Protocol'],
+      ['ipv6', 'IPv6', 'Address setup, neighbour discovery', 'core', 3, 'Internet Protocol version 6'],
+      ['dns', 'DNS', 'Domain Name System', 'core', 7, 'Domain Name System'],
+      ['doh', 'DNS over HTTPS', 'Private DNS lookups', 'application', 7, 'DNS over HTTPS'],
+      ['dnssec', 'DNSSEC', 'Signed DNS answers', 'security', 7, 'Domain Name System Security Extensions'],
+      ['dhcp', 'DHCP', 'Dynamic Host Configuration', 'core', 7, 'Dynamic Host Configuration Protocol'],
+      ['icmp', 'ICMP', 'Internet Control Message', 'core', 3, 'Internet Control Message Protocol'],
+      ['igmp', 'IGMP', 'Multicast and TV channels', 'core', 3, 'Internet Group Management Protocol'],
+      ['ntp', 'NTP', 'Network Time Protocol', 'core', 7, 'Network Time Protocol'],
+      ['ethernet', 'Ethernet', 'Frames and switches', 'core', 2, 'Ethernet'],
+      ['pppoe', 'PPPoE', 'Broadband logins', 'application', 2, 'Point-to-Point Protocol over Ethernet'],
+      ['wifi', 'Wi-Fi', 'Joining a network (WPA2)', 'security', 2, 'Wireless networking'],
+      ['wpa3', 'WPA3', 'Wi-Fi Protected Access 3', 'security', 2, 'Wi-Fi Protected Access 3'],
+      ['radius', 'RADIUS', '802.1X Enterprise Wi-Fi', 'security', 7, 'Remote Authentication Dial-In User Service'],
+      ['captive-portal', 'Captive Portal', 'Hotel and café Wi-Fi logins', 'security', 7, 'Captive portal'],
+      ['smtp', 'SMTP', 'Simple Mail Transfer Protocol', 'application', 7, 'Simple Mail Transfer Protocol'],
+      ['pop3', 'POP3', 'Post Office Protocol v3', 'application', 7, 'Post Office Protocol version 3'],
+      ['imap', 'IMAP', 'Internet Message Access', 'application', 7, 'Internet Message Access Protocol'],
+      ['ftp', 'FTP', 'File Transfer Protocol', 'application', 7, 'File Transfer Protocol'],
+      ['smb', 'SMB', 'Windows file sharing', 'application', 7, 'Server Message Block'],
+      ['ssh', 'SSH', 'Secure Shell', 'application', 7, 'Secure Shell'],
+      ['tls-ssl', 'TLS/SSL', 'Transport Layer Security', 'security', 6, 'Transport Layer Security'],
+      ['http-proxy', 'HTTP Proxy', 'Forward proxy and CONNECT', 'application', 7, 'HTTP proxy'],
+      ['socks5', 'SOCKS5', 'Socket Secure proxy', 'application', 5, 'Socket Secure version 5'],
+      ['reverse-proxy', 'Reverse Proxy', 'TLS offloading', 'application', 7, 'Reverse proxy'],
+      ['wireguard', 'WireGuard', 'A modern VPN', 'security', 3, 'WireGuard VPN'],
+      ['ipsec', 'IPsec', 'IKEv2 and ESP', 'security', 3, 'Internet Protocol Security'],
+      ['modbus', 'Modbus', 'Industrial control (OT)', 'application', 7, 'Modbus']
+    ];
+    var lessons = [
       {
         id: 'http', name: 'HTTP', fullName: 'Hypertext Transfer Protocol', category: 'application', layer: 7,
         summary: 'Follow a browser request from DNS lookup through TCP connection to a page response.',
@@ -2149,16 +2190,6 @@
         ]
       },
       {
-        id: 'arp', name: 'ARP', fullName: 'Address Resolution Protocol', category: 'core', layer: 2,
-        summary: 'See how IPv4 hosts discover a neighbor’s MAC address on the local link.',
-        steps: [['Check neighbor table', 'Look for a cached MAC address'], ['Broadcast request', 'Ask who owns the local IP'], ['Unicast reply', 'Learn the neighbor MAC']],
-        events: [
-          explorerEvent(0, 'Host checks its ARP cache', 'The client needs the gateway MAC address to send a frame off-subnet. It checks its neighbor table before broadcasting.', null),
-          explorerEvent(1, 'ARP request is broadcast', 'The client broadcasts “Who has 192.168.1.1?” Ethernet switches flood the request within the broadcast domain.', explorerPacket('0.000s', '192.168.1.10', '192.168.1.1', 'ARP', 'Who has 192.168.1.1? Tell 192.168.1.10', '60 B', 'client', 'router', clientRouter)),
-          explorerEvent(2, 'Gateway sends its MAC address', 'The device that owns 192.168.1.1 replies with its MAC address. The client caches the mapping for later frames.', explorerPacket('0.003s', '192.168.1.1', '192.168.1.10', 'ARP', '192.168.1.1 is at 02:00:5e:10:00:01', '60 B', 'router', 'client', clientRouter))
-        ]
-      },
-      {
         id: 'icmp', name: 'ICMP', fullName: 'Internet Control Message Protocol', category: 'core', layer: 3,
         summary: 'Trace an ICMP Echo request and reply used by ping.',
         steps: [['Create echo request', 'Ping sends an ICMP message'], ['Route request', 'Routers forward toward destination'], ['Return echo reply', 'Host responds if reachable']],
@@ -2167,8 +2198,64 @@
           explorerEvent(1, 'Routers forward the IP packet', 'Each router examines the destination IP and forwards the packet according to its routing table. Firewalls may block ICMP.', explorerPacket('0.007s', '192.168.1.10', '203.0.113.10', 'ICMP / IP', 'TTL decreases at each routed hop', '84 B', 'router', 'internet', ['router-internet'])),
           explorerEvent(2, 'Destination returns an Echo reply', 'A reachable host may answer with an Echo Reply. A reply is evidence of this test, not proof that every application service works.', explorerPacket('0.021s', '203.0.113.10', '192.168.1.10', 'ICMP', 'Echo reply · Type 0 · Code 0 · Seq=1', '84 B', 'server', 'router', serverClient))
         ]
+      },
+      {
+        id: 'ipsec', name: 'IPsec', fullName: 'Internet Protocol Security', category: 'security', layer: 3,
+        summary: 'IKEv2 negotiates keys and authenticates the peers; ESP then protects traffic through the VPN tunnel.',
+        steps: [
+          ['IKE_SA_INIT', 'Agree on algorithms and exchange keys'],
+          ['A NAT in the way', 'Detect NAT and move IKE to UDP 4500'],
+          ['IKE_AUTH', 'Authenticate peers inside encryption'],
+          ['Into the tunnel', 'Protect the original packet with ESP'],
+          ['Out and back', 'Route through the gateway and return home'],
+          ['Which VPN?', 'Compare IPsec and WireGuard']
+        ],
+        events: [
+          explorerEvent(0, 'Initiator sends IKE_SA_INIT', 'The client and VPN gateway negotiate IKE algorithms and exchange Diffie–Hellman key material. NAT-detection payloads help each peer determine whether an address or port was translated.', explorerPacket('0.000s', '192.168.1.10:500', '192.0.2.51:500', 'IKE / UDP 500', 'IKE_SA_INIT MID=00 · Initiator request', '242 B', 'client', 'internet', ['client-router', 'router-internet'])),
+          explorerEvent(0, 'Responder returns IKE_SA_INIT', 'The gateway selects the proposal and returns its key-exchange data. The NAT-detection hashes indicate that a NAT exists between the peers.', explorerPacket('0.017s', '192.0.2.51:500', '192.168.1.10:500', 'IKE / UDP 500', 'IKE_SA_INIT MID=00 · Responder response · NAT detected', '242 B', 'internet', 'client', ['client-router', 'router-internet'])),
+          explorerEvent(1, 'NAT is detected; switch to UDP 4500', 'The NAT changes the client address or port, so the peers use NAT Traversal (NAT-T). IKE continues on UDP 4500, and ESP data is encapsulated in UDP to cross the translator.', null),
+          explorerEvent(2, 'Initiator sends encrypted IKE_AUTH', 'The peers authenticate with their configured credentials and negotiate the IPsec child security association. IKE_AUTH messages are encrypted and now travel over UDP 4500.', explorerPacket('0.034s', '198.51.100.200:4500', '192.0.2.51:4500', 'IKE / UDP 4500', 'IKE_AUTH MID=01 · Initiator request', '1,230 B', 'client', 'internet', ['client-router', 'router-internet'])),
+          explorerEvent(2, 'Responder completes IKE_AUTH', 'The gateway verifies the peer and completes child-SA negotiation. Both sides now hold matching keys and traffic selectors for protected traffic.', explorerPacket('0.052s', '192.0.2.51:4500', '198.51.100.200:4500', 'IKE / UDP 4500', 'IKE_AUTH MID=01 · Responder response', '1,182 B', 'internet', 'client', ['client-router', 'router-internet'])),
+          explorerEvent(3, 'Protected traffic enters the tunnel', 'The client wraps an inner packet in ESP and sends it to the VPN gateway. With NAT-T, the ESP packet is carried inside UDP 4500; observers on the path cannot read the protected inner packet.', explorerPacket('0.070s', '198.51.100.200:4500', '192.0.2.51:4500', 'ESP-in-UDP', 'Encrypted inner packet · SPI=0xc5a1e7d2', '130 B', 'client', 'internet', ['client-router', 'router-internet', 'internet-server'])),
+          explorerEvent(4, 'Gateway forwards the inner TCP request', 'The gateway verifies and decrypts ESP, then forwards the original TCP SYN toward the application server. This inner packet is visible at the tunnel endpoint, not to the intervening NAT.', explorerPacket('0.085s', '192.168.1.10', '10.0.0.20', 'TCP', '52344 → 443 [SYN] · Inner tunnel traffic', '66 B', 'client', 'server', ['client-router', 'router-internet', 'internet-server'])),
+          explorerEvent(4, 'Application server replies', 'The server returns a SYN-ACK to the client address routed through the VPN. The gateway encrypts that response before sending it back across the tunnel.', explorerPacket('0.095s', '10.0.0.20', '192.168.1.10', 'TCP', '443 → 52344 [SYN, ACK] · Inner tunnel traffic', '66 B', 'server', 'client', ['internet-server', 'router-internet', 'client-router'])),
+          explorerEvent(4, 'Encrypted response returns through ESP', 'The VPN gateway wraps the reply in ESP and sends it back over UDP 4500. The client verifies and decrypts the packet, then delivers the TCP response to the application.', explorerPacket('0.105s', '192.0.2.51:4500', '198.51.100.200:4500', 'ESP-in-UDP', 'Encrypted return packet · SPI=0x8b3f6a11', '130 B', 'internet', 'client', ['internet-server', 'router-internet', 'client-router'])),
+          explorerEvent(5, 'Compare IPsec and WireGuard', 'Both VPNs protect IP traffic between peers. IPsec uses IKEv2 and ESP and is widely supported by operating systems and network appliances; WireGuard uses a smaller, opinionated protocol design. Choose based on peer support, identity and policy needs, and operational requirements.', null)
+        ]
       }
     ];
+    var lessonIds = Object.create(null);
+    lessons.forEach(function (lesson) { lessonIds[lesson.id] = true; });
+    var additions = catalog.filter(function (protocol) {
+      return !lessonIds[protocol[0]];
+    }).map(function (protocol) {
+      var description = protocol[2];
+      var layer = protocol[4];
+      return {
+        id: protocol[0],
+        name: protocol[1],
+        fullName: protocol[5],
+        tagline: description,
+        category: protocol[3],
+        layer: layer,
+        summary: description,
+        steps: [
+          ['Protocol overview', 'Understand its primary role'],
+          ['OSI layer', 'Place it in the network model'],
+          ['In context', 'See where it is commonly used']
+        ],
+        events: [
+          explorerEvent(0, protocol[1] + ' overview', description + '. This explorer provides a conceptual overview; it does not simulate packet exchange for this protocol.'),
+          explorerEvent(1, 'OSI layer ' + layer, protocol[1] + ' is shown at OSI layer ' + layer + '. Real protocol stacks do not always map cleanly to a single OSI layer.'),
+          explorerEvent(2, protocol[1] + ' in context', description + '. Use the overview to identify its role; no live network traffic is generated.')
+        ]
+      };
+    });
+    lessons.concat(additions).forEach(function (lesson) {
+      var protocol = catalog.find(function (item) { return item[0] === lesson.id; });
+      lesson.tagline = protocol[2];
+    });
+    return lessons.concat(additions);
   }
 
   function explorerLessonById(id) {
@@ -2186,7 +2273,7 @@
     return protocolExplorerLessons().filter(function (lesson) {
       return (studentCourseState.explorerCategory === 'all' || lesson.category === studentCourseState.explorerCategory)
         && (studentCourseState.explorerLayer === 'all' || lesson.layer === Number(studentCourseState.explorerLayer))
-        && (!query || (lesson.name + ' ' + lesson.fullName + ' ' + lesson.summary).toLowerCase().indexOf(query) !== -1);
+        && (!query || (lesson.name + ' ' + lesson.fullName + ' ' + lesson.tagline + ' ' + lesson.summary).toLowerCase().indexOf(query) !== -1);
     });
   }
 
@@ -2195,7 +2282,7 @@
     if (!lessons.length) return '<p class="client-desk-explorer-empty">No protocols match this filter.</p>';
     return lessons.map(function (lesson) {
       var selected = lesson.id === studentCourseState.explorerProtocol;
-      return '<button type="button" class="client-desk-explorer-protocol' + (selected ? ' is-selected' : '') + '" data-action="explorer-protocol" data-explorer-protocol="' + lesson.id + '" aria-pressed="' + selected + '"><span class="client-desk-explorer-protocol-dot is-' + lesson.category + '"></span><span><strong>' + escapeHtml(lesson.name) + '</strong><small>' + escapeHtml(lesson.fullName) + '</small></span><span class="client-desk-explorer-chevron" aria-hidden="true">›</span></button>';
+      return '<button type="button" class="client-desk-explorer-protocol' + (selected ? ' is-selected' : '') + '" data-action="explorer-protocol" data-explorer-protocol="' + lesson.id + '" aria-pressed="' + selected + '"><span class="client-desk-explorer-protocol-dot is-' + lesson.category + '"></span><span><strong>' + escapeHtml(lesson.name) + '</strong><small>' + escapeHtml(lesson.tagline || lesson.fullName) + '</small></span><span class="client-desk-explorer-chevron" aria-hidden="true">›</span></button>';
     }).join('');
   }
 
@@ -2222,13 +2309,21 @@
     var packet = packetInfo && packetInfo.packet;
     var route = packet ? packet.route : [];
     var activeNodes = packet ? [packet.from, packet.to] : [];
-    var nodes = [
-      ['client', 'Client', '192.168.1.10', 'PC'],
-      ['router', 'Router', '192.168.1.1', 'GW'],
-      ['dns', 'DNS Resolver', '8.8.8.8', 'DNS'],
-      ['server', 'Web Server', '203.0.113.10', 'SRV'],
-      ['internet', 'Internet', 'External network', 'NET']
-    ];
+    var nodes = lesson.id === 'ipsec'
+      ? [
+        ['client', 'Client', '192.168.1.10', 'PC'],
+        ['router', 'Home router', '198.51.100.200', 'NAT'],
+        ['dns', 'Transit network', 'Internet', 'NET'],
+        ['server', 'App server', '10.0.0.20', 'APP'],
+        ['internet', 'VPN gateway', '192.0.2.51', 'VPN']
+      ]
+      : [
+        ['client', 'Client', '192.168.1.10', 'PC'],
+        ['router', 'Router', '192.168.1.1', 'GW'],
+        ['dns', 'DNS Resolver', '8.8.8.8', 'DNS'],
+        ['server', 'Web Server', '203.0.113.10', 'SRV'],
+        ['internet', 'Internet', 'External network', 'NET']
+      ];
     var links = [
       ['client-router', 'M 110 350 L 390 240'],
       ['router-dns', 'M 390 240 L 680 125'],
@@ -2298,7 +2393,8 @@
     var event = currentEvent.event;
     var categories = [['all', 'All'], ['core', 'Core'], ['application', 'Application'], ['security', 'Security']];
     var categoryMarkup = categories.map(function (category) {
-      return '<button type="button" class="client-desk-explorer-filter' + (studentCourseState.explorerCategory === category[0] ? ' is-active' : '') + '" data-action="explorer-category" data-explorer-category="' + category[0] + '" aria-pressed="' + (studentCourseState.explorerCategory === category[0]) + '">' + category[1] + '</button>';
+      var count = category[0] === 'all' ? lessons.length : lessons.filter(function (item) { return item.category === category[0]; }).length;
+      return '<button type="button" class="client-desk-explorer-filter' + (studentCourseState.explorerCategory === category[0] ? ' is-active' : '') + '" data-action="explorer-category" data-explorer-category="' + category[0] + '" aria-pressed="' + (studentCourseState.explorerCategory === category[0]) + '"><span>' + category[1] + '</span><small>' + count + '</small></button>';
     }).join('');
     var layerMarkup = ['all', 1, 2, 3, 4, 5, 6, 7].map(function (layer) {
       var label = layer === 'all' ? 'All' : String(layer);
@@ -2317,7 +2413,7 @@
       : renderExplorerSequence(lesson, currentEvent);
     var playLabel = studentCourseState.explorerPlaying ? 'Pause' : 'Play';
     return '<section class="client-desk-protocol-explorer" aria-labelledby="protocol-explorer-title">' +
-      '<header class="client-desk-explorer-header"><div class="client-desk-explorer-brand"><span class="client-desk-explorer-brand-mark" aria-hidden="true">FC</span><div><p>FIXERCTRL · STUDENT LAB</p><h2 id="protocol-explorer-title">Network Explorer</h2></div></div><div class="client-desk-explorer-osi"><span>OSI LAYER</span>' + layerMarkup + '</div><div class="client-desk-explorer-search"><label for="explorerProtocolSearch">Search protocols</label><input id="explorerProtocolSearch" type="search" data-explorer-search placeholder="Search protocol or concept" value="' + escapeHtml(studentCourseState.explorerSearch) + '"></div></header>' +
+      '<header class="client-desk-explorer-header"><div class="client-desk-explorer-brand"><span class="client-desk-explorer-brand-mark" aria-hidden="true">FC</span><div><p>FIXERCTRL · STUDENT LAB</p><h2 id="protocol-explorer-title">Protocol Explorer</h2><span>Learn how the internet works</span></div></div><div class="client-desk-explorer-osi"><span>OSI LAYER</span>' + layerMarkup + '</div><div class="client-desk-explorer-search"><label for="explorerProtocolSearch">Search protocols <kbd>Ctrl K</kbd></label><input id="explorerProtocolSearch" type="search" data-explorer-search placeholder="Search protocol or concept" value="' + escapeHtml(studentCourseState.explorerSearch) + '"></div></header>' +
       '<div class="client-desk-explorer-layout"><aside class="client-desk-explorer-sidebar"><div class="client-desk-explorer-sidebar-title"><h3>Internet protocols</h3><span data-explorer-count>' + explorerFilteredLessons().length + '</span></div><div class="client-desk-explorer-filters" role="group" aria-label="Filter protocol category">' + categoryMarkup + '</div><nav class="client-desk-explorer-protocol-list" data-explorer-protocol-list aria-label="Protocols">' + renderExplorerProtocolList() + '</nav><div class="client-desk-explorer-current-protocol"><p>' + escapeHtml(lesson.name) + ' · LAYER ' + lesson.layer + '</p><h4>' + escapeHtml(lesson.fullName) + '</h4><div class="client-desk-explorer-steps">' + stepList + '</div></div></aside>' +
       '<main class="client-desk-explorer-main"><div class="client-desk-explorer-canvas-toolbar"><div><strong>' + escapeHtml(lesson.name) + '</strong><span>' + escapeHtml(lesson.summary) + '</span></div><div class="client-desk-explorer-view-toggle" role="group" aria-label="Visualization mode">' + viewButtons + '</div></div>' +
       '<div class="client-desk-explorer-stage">' + stage + '</div>' +
@@ -3848,7 +3944,7 @@
   function handlePortalKeydown(event) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      var search = portalRoot && portalRoot.querySelector('[data-portal-search]');
+      var search = portalRoot && (portalRoot.querySelector('[data-explorer-search]') || portalRoot.querySelector('[data-portal-search]'));
       if (search) search.focus();
     } else if (event.key === 'Escape' && portalRoot) {
       var panel = portalRoot.querySelector('[data-notification-panel]');
