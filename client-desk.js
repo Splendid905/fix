@@ -42,13 +42,15 @@
     activeCategory: 'all',
     quizAnswers: {},
     quizSubmitted: false,
-    packetScenario: 'web',
-    packetStep: 0,
-    explainerLesson: 0,
-    explainerScene: 0,
-    explainerPlaying: false,
-    explainerSpeed: 1,
-    explainerTimer: null
+    explorerProtocol: 'http',
+    explorerEvent: 0,
+    explorerPlaying: false,
+    explorerSpeed: 1,
+    explorerMode: 'network',
+    explorerCategory: 'all',
+    explorerLayer: 'all',
+    explorerSearch: '',
+    explorerTimer: null
   };
   var categories = [
     ['web', 'Web development'],
@@ -1982,134 +1984,307 @@
     ];
   }
 
-  function networkExplainers() {
+  function stopProtocolExplorer() {
+    if (studentCourseState.explorerTimer) window.clearInterval(studentCourseState.explorerTimer);
+    studentCourseState.explorerTimer = null;
+    studentCourseState.explorerPlaying = false;
+  }
+
+  function startProtocolExplorer() {
+    stopProtocolExplorer();
+    studentCourseState.explorerPlaying = true;
+    var lesson = explorerLessonById(studentCourseState.explorerProtocol);
+    studentCourseState.explorerTimer = window.setInterval(function () {
+      if (studentCourseState.explorerEvent >= lesson.events.length - 1) {
+        stopProtocolExplorer();
+        renderDashboard();
+        return;
+      }
+      studentCourseState.explorerEvent++;
+      renderDashboard();
+    }, Math.round(1800 / studentCourseState.explorerSpeed));
+  }
+
+  function renderStudentExplainer() {
+    return renderProtocolExplorer();
+  }
+
+  function explorerPacket(time, source, destination, protocol, info, size, from, to, route) {
+    return {
+      time: time,
+      source: source,
+      destination: destination,
+      protocol: protocol,
+      info: info,
+      size: size,
+      from: from,
+      to: to,
+      route: route
+    };
+  }
+
+  function explorerEvent(step, title, explanation, packet) {
+    return { step: step, title: title, explanation: explanation, packet: packet || null };
+  }
+
+  function protocolExplorerLessons() {
+    var clientRouter = ['client-router'];
+    var routerDns = ['router-dns'];
+    var dnsClient = ['router-dns', 'client-router'];
+    var routerServer = ['client-router', 'router-server'];
+    var serverClient = ['router-server', 'client-router'];
     return [
       {
-        key: 'packet',
-        label: 'How a packet travels',
-        duration: 'About 60 seconds',
-        scenes: [
-          ['Request starts', 'Your laptop creates a request and checks whether the destination is local or remote.', 'A laptop begins a web request and compares the destination IP with its own subnet.'],
-          ['Address resolution', 'At the local network, ARP or NDP resolves the required next-hop MAC address.', 'The local link discovers the hardware address needed to deliver the frame to the next hop.'],
-          ['Layer 2 delivery', 'The switch uses its MAC address table to forward the frame toward the gateway or destination.', 'The access switch moves the frame by MAC address. It does not choose the IP route.'],
-          ['Layer 3 routing', 'The router evaluates routes and forwards the packet toward the destination network.', 'Routers make IP forwarding decisions. The reply follows a route back to the original subnet.']
+        id: 'http', name: 'HTTP', fullName: 'Hypertext Transfer Protocol', category: 'application', layer: 7,
+        summary: 'Follow a browser request from DNS lookup through TCP connection to a page response.',
+        steps: [['Client request', 'Browser prepares the request'], ['DNS resolution', 'Find the server IP address'], ['TCP connection', 'Open a reliable connection'], ['HTTP exchange', 'Request and response messages'], ['Page rendering', 'Browser displays the content']],
+        events: [
+          explorerEvent(0, 'Browser prepares a request', 'The browser has a hostname but needs an IP address before it can connect. No network packet has left the device yet.'),
+          explorerEvent(1, 'DNS query leaves the client', 'The client asks its configured resolver for the IPv4 address of www.example.com. DNS commonly uses UDP port 53 for this query.', explorerPacket('0.000s', '192.168.1.10', '8.8.8.8', 'DNS / UDP', 'Standard query A www.example.com', '75 B', 'client', 'router', ['client-router', 'router-dns'])),
+          explorerEvent(1, 'DNS answer returns', 'The resolver responds with 203.0.113.10. The browser can now address the server; DNS did not carry the web page itself.', explorerPacket('0.012s', '8.8.8.8', '192.168.1.10', 'DNS / UDP', 'Standard query response A 203.0.113.10', '91 B', 'dns', 'router', dnsClient)),
+          explorerEvent(2, 'TCP SYN: client asks to connect', 'The client starts TCP’s three-way handshake with a SYN. The ephemeral source port identifies this client-side connection.', explorerPacket('0.024s', '192.168.1.10', '203.0.113.10', 'TCP', '52344 → 80 [SYN] Seq=0', '66 B', 'client', 'router', clientRouter)),
+          explorerEvent(2, 'TCP SYN-ACK: server agrees', 'The server acknowledges the client’s SYN and sends its own SYN. The handshake synchronizes both sides before application data.', explorerPacket('0.036s', '203.0.113.10', '192.168.1.10', 'TCP', '80 → 52344 [SYN, ACK] Ack=1', '66 B', 'server', 'router', serverClient)),
+          explorerEvent(2, 'TCP ACK: connection is ready', 'The client acknowledges the server’s SYN. The TCP connection is established; HTTP can now send its request.', explorerPacket('0.041s', '192.168.1.10', '203.0.113.10', 'TCP', '52344 → 80 [ACK] Ack=1', '54 B', 'client', 'router', clientRouter)),
+          explorerEvent(3, 'HTTP GET reaches the server', 'The browser sends an HTTP request with a method, path, headers, and host name. HTTP uses TCP here, but the request is not encrypted.', explorerPacket('0.052s', '192.168.1.10', '203.0.113.10', 'HTTP / TCP', 'GET / HTTP/1.1 · Host: www.example.com', '517 B', 'client', 'router', routerServer)),
+          explorerEvent(3, 'HTTP response returns', 'The server responds with a status such as 200 OK and page content. Real content may be split across multiple TCP segments.', explorerPacket('0.084s', '203.0.113.10', '192.168.1.10', 'HTTP / TCP', 'HTTP/1.1 200 OK · Content-Type: text/html', '1,284 B', 'server', 'router', serverClient)),
+          explorerEvent(4, 'Browser renders the page', 'The browser processes the response and displays the page. A real page may trigger additional DNS lookups and requests for scripts, images, and stylesheets.')
         ]
       },
       {
-        key: 'dhcp',
-        label: 'DHCP in four steps',
-        duration: 'About 45 seconds',
-        scenes: [
-          ['Discover', 'The client broadcasts a request because it does not yet have an IP address.', 'A new host needs an address, mask, gateway, DNS server, and other lease information.'],
-          ['Offer', 'A DHCP server offers an available address and the matching network configuration.', 'The offer includes lease terms and configuration; it is not yet confirmed by the client.'],
-          ['Request', 'The client explicitly requests the offered address, identifying the server it selected.', 'The request makes the configuration choice clear when more than one DHCP server is reachable.'],
-          ['Acknowledge', 'The server confirms the lease and the client begins using its IP configuration.', 'The host should verify connectivity and release or renew the lease according to network policy.']
+        id: 'https', name: 'HTTPS', fullName: 'HTTP over TLS', category: 'security', layer: 7,
+        summary: 'See how TCP and a TLS handshake establish an encrypted web session.',
+        steps: [['Resolve host', 'Find the server address'], ['Connect', 'Complete the TCP handshake'], ['Client hello', 'Offer TLS versions and options'], ['Server hello', 'Agree keys and authenticate'], ['Encrypted request', 'Send HTTP inside TLS']],
+        events: [
+          explorerEvent(0, 'Browser requests a secure site', 'The browser prepares an HTTPS connection. DNS still resolves the host name before the encrypted session can begin.'),
+          explorerEvent(0, 'DNS resolves the host', 'The resolver returns the server IP address so the client knows where to connect.', explorerPacket('0.000s', '192.168.1.10', '8.8.8.8', 'DNS / UDP', 'Query A secure.example.com', '79 B', 'client', 'router', ['client-router', 'router-dns'])),
+          explorerEvent(1, 'TCP connection is established', 'A three-way handshake creates the reliable transport connection, typically to TCP port 443.', explorerPacket('0.018s', '192.168.1.10', '203.0.113.10', 'TCP', '52344 → 443 [SYN, ACK exchange]', '66 B', 'client', 'router', clientRouter)),
+          explorerEvent(2, 'TLS ClientHello is sent', 'The client offers TLS versions and cipher suites and includes the host name with SNI. This handshake message is visible before encryption is established.', explorerPacket('0.032s', '192.168.1.10', '203.0.113.10', 'TLS', 'ClientHello · SNI secure.example.com', '517 B', 'client', 'router', routerServer)),
+          explorerEvent(3, 'Server proves its identity', 'The server sends its certificate and negotiates cryptographic parameters. The client validates the certificate chain and hostname.', explorerPacket('0.064s', '203.0.113.10', '192.168.1.10', 'TLS', 'ServerHello · Certificate · key agreement', '1,420 B', 'server', 'router', serverClient)),
+          explorerEvent(3, 'Session keys are established', 'Both endpoints derive session keys. Modern TLS uses authenticated encryption to protect confidentiality and integrity.', explorerPacket('0.078s', '192.168.1.10', '203.0.113.10', 'TLS', 'Finished · encrypted handshake data', '112 B', 'client', 'router', clientRouter)),
+          explorerEvent(4, 'Encrypted HTTP request travels', 'HTTP now runs inside the encrypted TLS session. Network observers can see endpoint metadata, but not the protected page contents.', explorerPacket('0.091s', '192.168.1.10', '203.0.113.10', 'TLS / TCP', 'Application data · encrypted HTTP request', '638 B', 'client', 'router', routerServer)),
+          explorerEvent(4, 'Encrypted response returns', 'The server sends encrypted application data. The browser decrypts it and renders the HTTP response.', explorerPacket('0.132s', '203.0.113.10', '192.168.1.10', 'TLS / TCP', 'Application data · encrypted response', '2,048 B', 'server', 'router', serverClient))
         ]
       },
       {
-        key: 'subnet',
-        label: 'Subnetting made visual',
-        duration: 'About 50 seconds',
-        scenes: [
-          ['Split the address', 'An IPv4 address is 32 bits. The prefix length marks the network boundary.', 'The prefix is the number of leading network bits. The rest of the address is available for hosts.'],
-          ['Apply the mask', 'AND the IP address with the subnet mask to calculate the network address.', 'With /24, the first 24 bits are fixed for the network and the final 8 bits identify hosts.'],
-          ['Find the limits', 'The lowest address is the network; the highest is the broadcast in a typical IPv4 subnet.', 'Usable host addresses sit between the network and broadcast addresses.'],
-          ['Choose the right size', 'A /26 provides 64 total addresses and 62 usable hosts; a /27 provides 30 usable hosts.', 'Subtract 2 for the network and broadcast addresses, unless point-to-point conventions explicitly differ.']
+        id: 'dns', name: 'DNS', fullName: 'Domain Name System', category: 'core', layer: 7,
+        summary: 'Trace a recursive lookup from a client to a resolver and back.',
+        steps: [['Client query', 'Ask the recursive resolver'], ['Root referral', 'Find the right top-level domain'], ['TLD referral', 'Find the authoritative server'], ['Authoritative answer', 'Return the requested record']],
+        events: [
+          explorerEvent(0, 'Client asks its resolver', 'The client sends a DNS question for www.example.com to its configured recursive resolver.', explorerPacket('0.000s', '192.168.1.10', '8.8.8.8', 'DNS / UDP', 'Query A www.example.com', '75 B', 'client', 'router', ['client-router', 'router-dns'])),
+          explorerEvent(1, 'Resolver asks a root server', 'If the answer is not cached, the recursive resolver begins iteration by asking a root server where to find the .com servers.', explorerPacket('0.014s', '8.8.8.8', '198.41.0.4', 'DNS / UDP', 'Root referral for .com name servers', '94 B', 'dns', 'internet', ['router-dns', 'router-internet'])),
+          explorerEvent(2, 'Resolver asks the .com server', 'The TLD server refers the resolver to the authoritative name server for example.com.', explorerPacket('0.028s', '8.8.8.8', '192.5.6.30', 'DNS / UDP', 'TLD referral for example.com', '118 B', 'dns', 'internet', ['router-dns', 'router-internet'])),
+          explorerEvent(3, 'Authoritative server returns the record', 'The authoritative server supplies the requested A record and its TTL. The recursive resolver can cache it for that period.', explorerPacket('0.046s', '203.0.113.53', '8.8.8.8', 'DNS / UDP', 'Answer A www.example.com → 203.0.113.10', '96 B', 'server', 'dns', ['dns-server'])),
+          explorerEvent(3, 'Resolver answers the client', 'The resolver returns the result to the client. The browser can now start a connection to the returned address.', explorerPacket('0.058s', '8.8.8.8', '192.168.1.10', 'DNS / UDP', 'Answer A www.example.com → 203.0.113.10', '91 B', 'dns', 'router', dnsClient))
         ]
       },
       {
-        key: 'troubleshoot',
-        label: 'Troubleshoot without guessing',
-        duration: 'About 55 seconds',
-        scenes: [
-          ['Identify', 'Gather symptoms, affected users, scope, and the most recent changes.', 'Start with evidence and define exactly what works, what does not, and for whom.'],
-          ['Establish a theory', 'Choose the simplest likely cause based on the symptoms and network layers.', 'Separate configuration, cabling, addressing, DNS, routing, and service problems logically.'],
-          ['Test', 'Use a safe, scoped test that confirms or rejects the theory.', 'Change one variable at a time. Escalate before risking a wider outage.'],
-          ['Verify and document', 'Confirm full functionality, apply prevention, and record the result.', 'A fix is complete only after testing, stakeholder confirmation, and documentation.']
+        id: 'tcp', name: 'TCP', fullName: 'Transmission Control Protocol', category: 'core', layer: 4,
+        summary: 'Watch a reliable connection open, exchange data, and acknowledge delivery.',
+        steps: [['SYN', 'Client requests a connection'], ['SYN-ACK', 'Server acknowledges and responds'], ['ACK', 'Client completes the handshake'], ['Data transfer', 'Sequence numbers track bytes'], ['Acknowledgment', 'Receiver confirms progress']],
+        events: [
+          explorerEvent(0, 'Client sends SYN', 'The client chooses an initial sequence number and requests a connection to the listening server port.', explorerPacket('0.000s', '192.168.1.10', '203.0.113.10', 'TCP', '52344 → 443 [SYN] Seq=0', '66 B', 'client', 'router', clientRouter)),
+          explorerEvent(1, 'Server replies SYN-ACK', 'The server acknowledges the client sequence and advertises its own initial sequence number.', explorerPacket('0.012s', '203.0.113.10', '192.168.1.10', 'TCP', '443 → 52344 [SYN, ACK] Ack=1', '66 B', 'server', 'router', serverClient)),
+          explorerEvent(2, 'Client completes handshake', 'The final ACK confirms both sides are synchronized. The connection is established.', explorerPacket('0.024s', '192.168.1.10', '203.0.113.10', 'TCP', '52344 → 443 [ACK] Seq=1 Ack=1', '54 B', 'client', 'router', clientRouter)),
+          explorerEvent(3, 'Data is segmented and delivered', 'TCP divides application data into segments and numbers bytes so the receiver can order and reassemble them.', explorerPacket('0.031s', '192.168.1.10', '203.0.113.10', 'TCP', '52344 → 443 [PSH, ACK] Len=512 Seq=1', '566 B', 'client', 'router', routerServer)),
+          explorerEvent(4, 'Receiver acknowledges bytes', 'The acknowledgment number tells the sender which byte the receiver expects next. Lost data can be retransmitted.', explorerPacket('0.044s', '203.0.113.10', '192.168.1.10', 'TCP', '443 → 52344 [ACK] Ack=513', '54 B', 'server', 'router', serverClient))
+        ]
+      },
+      {
+        id: 'udp', name: 'UDP', fullName: 'User Datagram Protocol', category: 'core', layer: 4,
+        summary: 'Compare connectionless datagrams with TCP reliability.',
+        steps: [['Build datagram', 'Application provides data and ports'], ['Send datagram', 'IP forwards it without a handshake'], ['Receive datagram', 'Application handles delivery']],
+        events: [
+          explorerEvent(0, 'Application creates a datagram', 'The application supplies source and destination ports. UDP adds a small header without opening a connection first.'),
+          explorerEvent(1, 'Datagram is sent', 'The sender transmits the datagram. UDP does not guarantee delivery, ordering, or retransmission; the application may add its own recovery.', explorerPacket('0.000s', '192.168.1.10', '203.0.113.10', 'UDP', '53000 → 5004 · Datagram length 1,200', '1,208 B', 'client', 'router', routerServer)),
+          explorerEvent(2, 'Receiver delivers data to the port', 'If the datagram reaches the host and the destination port is listening, UDP passes its payload to the application. No UDP acknowledgment is sent.', explorerPacket('0.018s', '203.0.113.10', '192.168.1.10', 'UDP', '5004 → 53000 · Response datagram', '384 B', 'server', 'router', serverClient))
+        ]
+      },
+      {
+        id: 'dhcp', name: 'DHCP', fullName: 'Dynamic Host Configuration Protocol', category: 'core', layer: 7,
+        summary: 'Follow DORA: Discover, Offer, Request, and Acknowledge.',
+        steps: [['Discover', 'Client broadcasts for configuration'], ['Offer', 'Server offers a lease'], ['Request', 'Client requests the offer'], ['Acknowledge', 'Server confirms the lease']],
+        events: [
+          explorerEvent(0, 'Discover: client seeks a DHCP server', 'A client without an address broadcasts a DHCPDISCOVER so a server on the local network can hear it.', explorerPacket('0.000s', '0.0.0.0', '255.255.255.255', 'DHCP / UDP', 'DHCPDISCOVER · Client has no address', '300 B', 'client', 'router', clientRouter)),
+          explorerEvent(1, 'Offer: server proposes a lease', 'The server offers an available address and options such as subnet mask, default gateway, DNS server, and lease time.', explorerPacket('0.008s', '192.168.1.1', '255.255.255.255', 'DHCP / UDP', 'DHCPOFFER · yiaddr 192.168.1.10', '328 B', 'router', 'client', clientRouter)),
+          explorerEvent(2, 'Request: client selects the offer', 'The client broadcasts a DHCPREQUEST identifying the selected server and requested address.', explorerPacket('0.015s', '0.0.0.0', '255.255.255.255', 'DHCP / UDP', 'DHCPREQUEST · Requested IP 192.168.1.10', '312 B', 'client', 'router', clientRouter)),
+          explorerEvent(3, 'Acknowledge: lease is active', 'The server sends DHCPACK. The client configures the address and can begin normal network communication.', explorerPacket('0.022s', '192.168.1.1', '255.255.255.255', 'DHCP / UDP', 'DHCPACK · Lease time 86,400 seconds', '328 B', 'router', 'client', clientRouter))
+        ]
+      },
+      {
+        id: 'arp', name: 'ARP', fullName: 'Address Resolution Protocol', category: 'core', layer: 2,
+        summary: 'See how IPv4 hosts discover a neighbor’s MAC address on the local link.',
+        steps: [['Check neighbor table', 'Look for a cached MAC address'], ['Broadcast request', 'Ask who owns the local IP'], ['Unicast reply', 'Learn the neighbor MAC']],
+        events: [
+          explorerEvent(0, 'Host checks its ARP cache', 'The client needs the gateway MAC address to send a frame off-subnet. It checks its neighbor table before broadcasting.', null),
+          explorerEvent(1, 'ARP request is broadcast', 'The client broadcasts “Who has 192.168.1.1?” Ethernet switches flood the request within the broadcast domain.', explorerPacket('0.000s', '192.168.1.10', '192.168.1.1', 'ARP', 'Who has 192.168.1.1? Tell 192.168.1.10', '60 B', 'client', 'router', clientRouter)),
+          explorerEvent(2, 'Gateway sends its MAC address', 'The device that owns 192.168.1.1 replies with its MAC address. The client caches the mapping for later frames.', explorerPacket('0.003s', '192.168.1.1', '192.168.1.10', 'ARP', '192.168.1.1 is at 02:00:5e:10:00:01', '60 B', 'router', 'client', clientRouter))
+        ]
+      },
+      {
+        id: 'icmp', name: 'ICMP', fullName: 'Internet Control Message Protocol', category: 'core', layer: 3,
+        summary: 'Trace an ICMP Echo request and reply used by ping.',
+        steps: [['Create echo request', 'Ping sends an ICMP message'], ['Route request', 'Routers forward toward destination'], ['Return echo reply', 'Host responds if reachable']],
+        events: [
+          explorerEvent(0, 'Ping creates an Echo request', 'The source creates an ICMP Echo Request. ICMP is carried directly in IP rather than using TCP or UDP ports.', explorerPacket('0.000s', '192.168.1.10', '203.0.113.10', 'ICMP', 'Echo request · Type 8 · Code 0 · Seq=1', '84 B', 'client', 'router', clientRouter)),
+          explorerEvent(1, 'Routers forward the IP packet', 'Each router examines the destination IP and forwards the packet according to its routing table. Firewalls may block ICMP.', explorerPacket('0.007s', '192.168.1.10', '203.0.113.10', 'ICMP / IP', 'TTL decreases at each routed hop', '84 B', 'router', 'internet', ['router-internet'])),
+          explorerEvent(2, 'Destination returns an Echo reply', 'A reachable host may answer with an Echo Reply. A reply is evidence of this test, not proof that every application service works.', explorerPacket('0.021s', '203.0.113.10', '192.168.1.10', 'ICMP', 'Echo reply · Type 0 · Code 0 · Seq=1', '84 B', 'server', 'router', serverClient))
         ]
       }
     ];
   }
 
-  function stopStudentExplainer() {
-    if (studentCourseState.explainerTimer) window.clearInterval(studentCourseState.explainerTimer);
-    studentCourseState.explainerTimer = null;
-    studentCourseState.explainerPlaying = false;
+  function explorerLessonById(id) {
+    var lessons = protocolExplorerLessons();
+    return lessons.find(function (lesson) { return lesson.id === id; }) || lessons[0];
   }
 
-  function startStudentExplainer() {
-    stopStudentExplainer();
-    studentCourseState.explainerPlaying = true;
-    var explainer = networkExplainers()[studentCourseState.explainerLesson];
-    studentCourseState.explainerTimer = window.setInterval(function () {
-      if (studentCourseState.explainerScene >= explainer.scenes.length - 1) {
-        stopStudentExplainer();
-        renderDashboard();
-        return;
-      }
-      studentCourseState.explainerScene++;
-      renderDashboard();
-    }, Math.round(2800 / studentCourseState.explainerSpeed));
+  function explorerCurrentEvent(lesson) {
+    var index = Math.max(0, Math.min(studentCourseState.explorerEvent, lesson.events.length - 1));
+    return { event: lesson.events[index], index: index };
   }
 
-  function renderStudentExplainerVisual(explainer, sceneIndex) {
-    if (explainer.key === 'dhcp') {
-      var dhcpNodes = ['Discover', 'Offer', 'Request', 'Acknowledge'];
-      var dhcpDuration = Math.round(11200 / studentCourseState.explainerSpeed);
-      var dhcpDelay = Math.round((!studentCourseState.explainerPlaying && sceneIndex === 3 ? 11200 : sceneIndex * 2800) / studentCourseState.explainerSpeed);
-      var dhcpPosition = !studentCourseState.explainerPlaying && sceneIndex === 3 ? 7 : sceneIndex % 2 === 0 ? 7 : 88;
-      return '<div class="client-desk-explainer-flow client-desk-dhcp-flow" aria-label="DHCP DORA exchange">' + dhcpNodes.map(function (node, index) {
-        var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
-        return '<button type="button" class="client-desk-explainer-node' + state + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-pressed="' + (index === sceneIndex) + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></button>';
-      }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') +
-        '<span class="client-desk-explainer-token is-dhcp-token" style="--token-duration:' + dhcpDuration + 'ms;--token-delay:-' + dhcpDelay + 'ms;--token-play-state:' + (studentCourseState.explainerPlaying ? 'running' : 'paused') + ';--token-position:' + dhcpPosition + '%" aria-hidden="true">DHCP</span></div>';
-    }
-    if (explainer.key === 'subnet') {
-      var prefix = sceneIndex === 0 ? 16 : 24;
-      var bitString = '11000000101010000000101000101101';
-      var bits = Array.from({ length: 32 }, function (_, index) {
-        return '<span class="' + (index < prefix ? 'is-network-bit' : 'is-host-bit') + '">' + bitString[index] + '</span>';
-      }).join('');
-      return '<div class="client-desk-explainer-subnet"><p class="client-desk-kicker">Example address · 192.168.10.45</p><div class="client-desk-subnet-bits" role="img" aria-label="Binary bits for 192.168.10.45; first ' + prefix + ' bits are network bits">' + bits + '</div><p><span class="client-desk-network-legend">Network ' + prefix + ' bits</span> <span class="client-desk-host-legend">Host ' + (32 - prefix) + ' bits</span></p><p class="client-desk-footnote">The prefix sets the boundary; the address bits stay the same.</p></div>';
-    }
-    if (explainer.key === 'troubleshoot') {
-      var troubleNodes = ['Identify', 'Theory', 'Test', 'Verify & document'];
-      return '<div class="client-desk-explainer-flow client-desk-troubleshoot-flow" aria-label="Troubleshooting workflow">' + troubleNodes.map(function (node, index) {
-        var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
-        return '<button type="button" class="client-desk-explainer-node' + state + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-pressed="' + (index === sceneIndex) + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></button>';
-      }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
-    }
-    var packetNodes = ['Laptop', 'Switch', 'Router', 'Server'];
-    var packetDuration = Math.round(8400 / studentCourseState.explainerSpeed);
-    var packetDelay = Math.round((!studentCourseState.explainerPlaying && sceneIndex === 3 ? 8400 : sceneIndex * 2800) / studentCourseState.explainerSpeed);
-    var packetPosition = 7 + sceneIndex * 27;
-    return '<div class="client-desk-explainer-flow client-desk-packet-flow" aria-label="Packet path">' + packetNodes.map(function (node, index) {
-      var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
-      return '<button type="button" class="client-desk-explainer-node' + state + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-pressed="' + (index === sceneIndex) + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></button>';
-    }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') +
-      '<span class="client-desk-explainer-token" style="--token-duration:' + packetDuration + 'ms;--token-delay:-' + packetDelay + 'ms;--token-play-state:' + (studentCourseState.explainerPlaying ? 'running' : 'paused') + ';--token-position:' + packetPosition + '%" aria-hidden="true">IP packet</span></div>';
+  function explorerFilteredLessons() {
+    var query = studentCourseState.explorerSearch.trim().toLowerCase();
+    return protocolExplorerLessons().filter(function (lesson) {
+      return (studentCourseState.explorerCategory === 'all' || lesson.category === studentCourseState.explorerCategory)
+        && (studentCourseState.explorerLayer === 'all' || lesson.layer === Number(studentCourseState.explorerLayer))
+        && (!query || (lesson.name + ' ' + lesson.fullName + ' ' + lesson.summary).toLowerCase().indexOf(query) !== -1);
+    });
   }
 
-  function renderStudentExplainer() {
-    var explainers = networkExplainers();
-    var explainer = explainers[studentCourseState.explainerLesson] || explainers[0];
-    var sceneIndex = Math.min(studentCourseState.explainerScene, explainer.scenes.length - 1);
-    var scene = explainer.scenes[sceneIndex];
-    var lessonButtons = explainers.map(function (item, index) {
-      return '<button type="button" class="btn ' + (index === studentCourseState.explainerLesson ? '' : 'ghost') + '" data-action="explainer-lesson" data-explainer-index="' + index + '" aria-pressed="' + (index === studentCourseState.explainerLesson) + '">' + escapeHtml(item.label) + '</button>';
+  function renderExplorerProtocolList() {
+    var lessons = explorerFilteredLessons();
+    if (!lessons.length) return '<p class="client-desk-explorer-empty">No protocols match this filter.</p>';
+    return lessons.map(function (lesson) {
+      var selected = lesson.id === studentCourseState.explorerProtocol;
+      return '<button type="button" class="client-desk-explorer-protocol' + (selected ? ' is-selected' : '') + '" data-action="explorer-protocol" data-explorer-protocol="' + lesson.id + '" aria-pressed="' + selected + '"><span class="client-desk-explorer-protocol-dot is-' + lesson.category + '"></span><span><strong>' + escapeHtml(lesson.name) + '</strong><small>' + escapeHtml(lesson.fullName) + '</small></span><span class="client-desk-explorer-chevron" aria-hidden="true">›</span></button>';
     }).join('');
-    var timeline = explainer.scenes.map(function (item, index) {
-      return '<button type="button" class="client-desk-explainer-timeline-step ' + (index < sceneIndex ? 'is-complete' : index === sceneIndex ? 'is-active' : '') + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-label="Scene ' + (index + 1) + ': ' + escapeHtml(item[0]) + '" ' + (index === sceneIndex ? 'aria-current="step"' : '') + '><span>' + (index + 1) + '</span></button>';
+  }
+
+  function explorerPacketAt(lesson, eventIndex) {
+    for (var index = eventIndex; index >= 0; index--) {
+      if (lesson.events[index].packet) return { packet: lesson.events[index].packet, index: index };
+    }
+    return null;
+  }
+
+  function explorerNodePosition(node) {
+    var positions = {
+      client: [11, 72],
+      router: [39, 48],
+      dns: [68, 25],
+      server: [86, 31],
+      internet: [72, 72]
+    };
+    return positions[node] || positions.client;
+  }
+
+  function renderExplorerNetworkMap(lesson, currentEvent) {
+    var packetInfo = explorerPacketAt(lesson, currentEvent.index);
+    var packet = packetInfo && packetInfo.packet;
+    var route = packet ? packet.route : [];
+    var activeNodes = packet ? [packet.from, packet.to] : [];
+    var nodes = [
+      ['client', 'Client', '192.168.1.10', 'PC'],
+      ['router', 'Router', '192.168.1.1', 'GW'],
+      ['dns', 'DNS Resolver', '8.8.8.8', 'DNS'],
+      ['server', 'Web Server', '203.0.113.10', 'SRV'],
+      ['internet', 'Internet', 'External network', 'NET']
+    ];
+    var links = [
+      ['client-router', 'M 110 350 L 390 240'],
+      ['router-dns', 'M 390 240 L 680 125'],
+      ['dns-server', 'M 680 125 L 860 155'],
+      ['router-server', 'M 390 240 L 860 155'],
+      ['router-internet', 'M 390 240 L 720 360'],
+      ['internet-server', 'M 720 360 L 860 155']
+    ];
+    var linkMarkup = links.map(function (link) {
+      return '<path class="client-desk-explorer-link' + (route.indexOf(link[0]) !== -1 ? ' is-active' : '') + '" data-route-link="' + link[0] + '" d="' + link[1] + '"></path>';
     }).join('');
-    var progress = ((sceneIndex + 1) / explainer.scenes.length * 100).toFixed(0);
-    return '<section class="client-desk-card client-desk-explainer" aria-labelledby="student-explainer-title">' +
-      '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Animated concept lesson · ' + escapeHtml(explainer.duration) + '</p><h3 id="student-explainer-title">Learning Studio</h3><p class="client-desk-footnote">Play a short visual explanation, then jump to any step.</p></div></div>' +
-      '<div class="client-desk-study-controls" role="group" aria-label="Choose an animated lesson">' + lessonButtons + '</div>' +
-      '<div class="client-desk-explainer-stage">' + renderStudentExplainerVisual(explainer, sceneIndex) +
-      '<div class="client-desk-explainer-caption" aria-live="polite"><p class="client-desk-kicker">Scene ' + (sceneIndex + 1) + ' of ' + explainer.scenes.length + ' · ' + escapeHtml(scene[0]) + '</p><h4>' + escapeHtml(scene[0]) + '</h4><p>' + escapeHtml(scene[1]) + '</p><details><summary>Why this matters</summary><p>' + escapeHtml(scene[2]) + '</p></details></div></div>' +
-      '<div class="client-desk-explainer-player"><div class="client-desk-explainer-timeline" aria-label="Lesson scenes">' + timeline + '</div><div class="client-desk-progress-track" aria-label="' + progress + ' percent of lesson"><span style="width:' + progress + '%"></span></div>' +
-      '<div class="client-desk-explainer-controls"><button type="button" class="btn ghost" data-action="explainer-prev" ' + (sceneIndex === 0 ? 'disabled' : '') + '>Previous</button><button type="button" class="btn" data-action="explainer-play" aria-pressed="' + studentCourseState.explainerPlaying + '">' + (studentCourseState.explainerPlaying ? 'Pause' : 'Play') + '</button><button type="button" class="btn ghost" data-action="explainer-next" ' + (sceneIndex === explainer.scenes.length - 1 ? 'disabled' : '') + '>Next</button>' +
-      '<label class="client-desk-speed-control">Speed<select data-action="explainer-speed" aria-label="Playback speed"><option value="0.75" ' + (studentCourseState.explainerSpeed === 0.75 ? 'selected' : '') + '>0.75×</option><option value="1" ' + (studentCourseState.explainerSpeed === 1 ? 'selected' : '') + '>1×</option><option value="1.25" ' + (studentCourseState.explainerSpeed === 1.25 ? 'selected' : '') + '>1.25×</option><option value="1.5" ' + (studentCourseState.explainerSpeed === 1.5 ? 'selected' : '') + '>1.5×</option></select></label></div></div></section>';
+    var nodeMarkup = nodes.map(function (node) {
+      var position = explorerNodePosition(node[0]);
+      return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
+    }).join('');
+    var marker = '';
+    if (packet) {
+      var fromPosition = explorerNodePosition(packet.from);
+      var toPosition = explorerNodePosition(packet.to);
+      marker = '<span class="client-desk-explorer-packet" style="--packet-from-x:' + fromPosition[0] + '%;--packet-from-y:' + fromPosition[1] + '%;--packet-to-x:' + toPosition[0] + '%;--packet-to-y:' + toPosition[1] + '%" aria-hidden="true">' + escapeHtml(packet.protocol.split(' / ')[0]) + '</span>';
+    }
+    return '<div class="client-desk-explorer-map" role="img" aria-label="Conceptual network map for ' + escapeHtml(lesson.name) + '">' +
+      '<svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path class="client-desk-explorer-link client-desk-explorer-link-base" d="M 110 350 L 390 240 L 680 125 L 860 155"></path>' + linkMarkup + '</svg>' +
+      '<div class="client-desk-explorer-map-label">NETWORK VIEW · CONCEPTUAL TRAFFIC</div>' + nodeMarkup + marker +
+      '<div class="client-desk-explorer-map-note">Illustrative traffic only — no packets are sent from your device.</div></div>';
+  }
+
+  function renderExplorerSequence(lesson, currentEvent) {
+    var events = lesson.events.slice(0, currentEvent.index + 1);
+    return '<div class="client-desk-explorer-sequence" aria-label="Protocol message sequence">' + events.map(function (item, index) {
+      var packet = item.packet;
+      var source = packet ? packet.source : 'Browser / host';
+      var destination = packet ? packet.destination : 'Local application';
+      return '<button type="button" class="client-desk-explorer-sequence-event' + (index === currentEvent.index ? ' is-current' : '') + '" data-action="explorer-event" data-explorer-event="' + index + '" aria-current="' + (index === currentEvent.index ? 'step' : 'false') + '"><span class="client-desk-explorer-sequence-number">' + (index + 1) + '</span><span class="client-desk-explorer-sequence-content"><strong>' + escapeHtml(item.title) + '</strong><small>' + escapeHtml(source) + ' → ' + escapeHtml(destination) + '</small></span><span class="client-desk-explorer-sequence-protocol">' + escapeHtml(packet ? packet.protocol : 'LOCAL') + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function renderExplorerStepDetails(lesson, currentEvent) {
+    var event = currentEvent.event;
+    var packet = event.packet;
+    var currentStep = event.step;
+    var details = packet
+      ? '<div class="client-desk-explorer-packet-summary"><p class="client-desk-explorer-kicker">CURRENT PACKET · ' + escapeHtml(packet.protocol) + '</p><strong>' + escapeHtml(packet.info) + '</strong><dl><div><dt>Source</dt><dd>' + escapeHtml(packet.source) + '</dd></div><div><dt>Destination</dt><dd>' + escapeHtml(packet.destination) + '</dd></div><div><dt>Size</dt><dd>' + escapeHtml(packet.size) + '</dd></div></dl></div>'
+      : '<div class="client-desk-explorer-packet-summary is-local"><p class="client-desk-explorer-kicker">LOCAL PROCESSING</p><strong>No network packet at this stage</strong><p>The device is preparing or processing application data before the next transmission.</p></div>';
+    return '<aside class="client-desk-explorer-details" aria-live="polite"><div class="client-desk-explorer-details-head"><p class="client-desk-explorer-kicker">STEP ' + (currentStep + 1) + ' OF ' + lesson.steps.length + ' · EVENT ' + (currentEvent.index + 1) + ' OF ' + lesson.events.length + '</p><span class="client-desk-explorer-layer">OSI LAYER ' + lesson.layer + '</span></div><h3>' + escapeHtml(lesson.steps[currentStep][0]) + '</h3><p class="client-desk-explorer-details-subtitle">' + escapeHtml(event.title) + '</p><p>' + escapeHtml(event.explanation) + '</p>' + details +
+      '<div class="client-desk-explorer-concept"><strong>Protocol focus</strong><p>' + escapeHtml(lesson.summary) + '</p></div>' +
+      '<div class="client-desk-explorer-detail-nav"><button type="button" class="btn ghost" data-action="explorer-prev" ' + (currentEvent.index === 0 ? 'disabled' : '') + '>← Previous</button><button type="button" class="btn ghost" data-action="explorer-next" ' + (currentEvent.index === lesson.events.length - 1 ? 'disabled' : '') + '>Next →</button></div></aside>';
+  }
+
+  function renderExplorerPacketFlow(lesson, currentEvent) {
+    var activePacket = explorerPacketAt(lesson, currentEvent.index);
+    var rows = lesson.events.map(function (event, index) {
+      if (index > currentEvent.index || !event.packet) return '';
+      var packet = event.packet;
+      var packetNumber = lesson.events.slice(0, index + 1).filter(function (item) { return Boolean(item.packet); }).length;
+      var isSelected = activePacket && activePacket.index === index;
+      return '<tr class="' + (isSelected ? 'is-selected' : '') + '"><td><button type="button" data-action="explorer-event" data-explorer-event="' + index + '" aria-label="Show packet ' + packetNumber + '">' + packetNumber + '</button></td><td>' + escapeHtml(packet.time) + '</td><td>' + escapeHtml(packet.source) + '</td><td>' + escapeHtml(packet.destination) + '</td><td><span class="client-desk-explorer-packet-type is-' + packet.protocol.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '">' + escapeHtml(packet.protocol) + '</span></td><td>' + escapeHtml(packet.info) + '</td><td>' + escapeHtml(packet.size) + '</td></tr>';
+    }).join('');
+    return '<section class="client-desk-explorer-flow" aria-labelledby="explorer-flow-title"><div class="client-desk-explorer-flow-head"><div><h3 id="explorer-flow-title">Packet flow</h3><p>Packets shown up to the selected event · ' + lesson.events.slice(0, currentEvent.index + 1).filter(function (event) { return Boolean(event.packet); }).length + ' captured</p></div><div class="client-desk-explorer-flow-legend"><span>DNS</span><span>TCP</span><span>Request</span><span>Response</span></div></div>' +
+      '<div class="client-desk-explorer-table-wrap"><table><thead><tr><th>No.</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Info</th><th>Size</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7" class="client-desk-explorer-no-packets">No packets yet. Advance the lesson to watch the exchange.</td></tr>') + '</tbody></table></div></section>';
+  }
+
+  function renderProtocolExplorer() {
+    var lessons = protocolExplorerLessons();
+    var lesson = explorerLessonById(studentCourseState.explorerProtocol);
+    var currentEvent = explorerCurrentEvent(lesson);
+    var event = currentEvent.event;
+    var categories = [['all', 'All'], ['core', 'Core'], ['application', 'Application'], ['security', 'Security']];
+    var categoryMarkup = categories.map(function (category) {
+      return '<button type="button" class="client-desk-explorer-filter' + (studentCourseState.explorerCategory === category[0] ? ' is-active' : '') + '" data-action="explorer-category" data-explorer-category="' + category[0] + '" aria-pressed="' + (studentCourseState.explorerCategory === category[0]) + '">' + category[1] + '</button>';
+    }).join('');
+    var layerMarkup = ['all', 1, 2, 3, 4, 5, 6, 7].map(function (layer) {
+      var label = layer === 'all' ? 'All' : String(layer);
+      return '<button type="button" class="client-desk-explorer-layer-button' + (String(studentCourseState.explorerLayer) === String(layer) ? ' is-active' : '') + '" data-action="explorer-layer" data-explorer-layer="' + layer + '" aria-label="' + (layer === 'all' ? 'All OSI layers' : 'OSI layer ' + layer) + '" aria-pressed="' + (String(studentCourseState.explorerLayer) === String(layer)) + '">' + label + '</button>';
+    }).join('');
+    var stepList = lesson.steps.map(function (step, index) {
+      var isCurrent = event.step === index;
+      var isDone = event.step > index;
+      return '<button type="button" class="client-desk-explorer-step' + (isCurrent ? ' is-current' : '') + (isDone ? ' is-complete' : '') + '" data-action="explorer-step" data-explorer-step="' + index + '" aria-current="' + (isCurrent ? 'step' : 'false') + '"><span class="client-desk-explorer-step-number">' + (isDone ? '✓' : index + 1) + '</span><span><strong>' + escapeHtml(step[0]) + '</strong><small>' + escapeHtml(step[1]) + '</small></span></button>';
+    }).join('');
+    var viewButtons = [['network', 'Network'], ['sequence', 'Sequence']].map(function (view) {
+      return '<button type="button" class="client-desk-explorer-view-button' + (studentCourseState.explorerMode === view[0] ? ' is-active' : '') + '" data-action="explorer-mode" data-explorer-mode="' + view[0] + '" aria-pressed="' + (studentCourseState.explorerMode === view[0]) + '">' + view[1] + '</button>';
+    }).join('');
+    var stage = studentCourseState.explorerMode === 'network'
+      ? renderExplorerNetworkMap(lesson, currentEvent)
+      : renderExplorerSequence(lesson, currentEvent);
+    var playLabel = studentCourseState.explorerPlaying ? 'Pause' : 'Play';
+    return '<section class="client-desk-protocol-explorer" aria-labelledby="protocol-explorer-title">' +
+      '<header class="client-desk-explorer-header"><div class="client-desk-explorer-brand"><span class="client-desk-explorer-brand-mark" aria-hidden="true">FC</span><div><p>FIXERCTRL · STUDENT LAB</p><h2 id="protocol-explorer-title">Network Explorer</h2></div></div><div class="client-desk-explorer-osi"><span>OSI LAYER</span>' + layerMarkup + '</div><div class="client-desk-explorer-search"><label for="explorerProtocolSearch">Search protocols</label><input id="explorerProtocolSearch" type="search" data-explorer-search placeholder="Search protocol or concept" value="' + escapeHtml(studentCourseState.explorerSearch) + '"></div></header>' +
+      '<div class="client-desk-explorer-layout"><aside class="client-desk-explorer-sidebar"><div class="client-desk-explorer-sidebar-title"><h3>Internet protocols</h3><span data-explorer-count>' + explorerFilteredLessons().length + '</span></div><div class="client-desk-explorer-filters" role="group" aria-label="Filter protocol category">' + categoryMarkup + '</div><nav class="client-desk-explorer-protocol-list" data-explorer-protocol-list aria-label="Protocols">' + renderExplorerProtocolList() + '</nav><div class="client-desk-explorer-current-protocol"><p>' + escapeHtml(lesson.name) + ' · LAYER ' + lesson.layer + '</p><h4>' + escapeHtml(lesson.fullName) + '</h4><div class="client-desk-explorer-steps">' + stepList + '</div></div></aside>' +
+      '<main class="client-desk-explorer-main"><div class="client-desk-explorer-canvas-toolbar"><div><strong>' + escapeHtml(lesson.name) + '</strong><span>' + escapeHtml(lesson.summary) + '</span></div><div class="client-desk-explorer-view-toggle" role="group" aria-label="Visualization mode">' + viewButtons + '</div></div>' +
+      '<div class="client-desk-explorer-stage">' + stage + '</div>' +
+      '<div class="client-desk-explorer-controls"><label>Speed<select data-action="explorer-speed" aria-label="Playback speed"><option value="0.5" ' + (studentCourseState.explorerSpeed === 0.5 ? 'selected' : '') + '>0.5×</option><option value="1" ' + (studentCourseState.explorerSpeed === 1 ? 'selected' : '') + '>1×</option><option value="1.5" ' + (studentCourseState.explorerSpeed === 1.5 ? 'selected' : '') + '>1.5×</option><option value="2" ' + (studentCourseState.explorerSpeed === 2 ? 'selected' : '') + '>2×</option></select></label><button type="button" class="btn ghost" data-action="explorer-prev" ' + (currentEvent.index === 0 ? 'disabled' : '') + '>← Back</button><button type="button" class="btn" data-action="explorer-play" aria-pressed="' + studentCourseState.explorerPlaying + '">' + playLabel + '</button><button type="button" class="btn ghost" data-action="explorer-next" ' + (currentEvent.index === lesson.events.length - 1 ? 'disabled' : '') + '>Step →</button><button type="button" class="btn ghost" data-action="explorer-reset">Reset</button><span class="client-desk-explorer-event-count">Event ' + (currentEvent.index + 1) + ' / ' + lesson.events.length + '</span></div>' +
+      renderExplorerPacketFlow(lesson, currentEvent) + '</main>' + renderExplorerStepDetails(lesson, currentEvent) + '</div></section>';
   }
 
   function studentProgressKey() {
@@ -2148,53 +2323,7 @@
       var done = completed.indexOf(index) !== -1;
       return '<article class="client-desk-card"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Module ' + (index + 1) + ' / ' + module[2] + '</p><h3>' + escapeHtml(module[0]) + '</h3><p>' + escapeHtml(module[1]) + '</p></div><strong>' + (done ? 'Completed' : 'Not started') + '</strong></div><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-module" data-module-index="' + index + '">' + (done ? 'Mark incomplete' : 'Mark complete') + '</button></article>';
     }).join('');
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Complete modules in order or jump to the topic you need.</p></div></div>' + renderStudentExplainer() + renderPacketJourney() + '<div class="client-desk-service-grid">' + cards + '</div>';
-  }
-
-  function packetJourneyScenarios() {
-    return {
-      web: {
-        label: 'Open a website',
-        steps: [
-          ['Your laptop', 'The browser asks DNS for the site address, then creates an HTTPS request.'],
-          ['Access switch', 'The switch forwards the Ethernet frame toward the router using its MAC address table.'],
-          ['Default gateway', 'The router checks the destination IP, chooses a route, and forwards traffic off the local network.'],
-          ['Web server', 'The server replies; return traffic follows routing back to your laptop. HTTPS protects the session contents.']
-        ]
-      },
-      lan: {
-        label: 'Reach a local device',
-        steps: [
-          ['Your laptop', 'The destination is on the same IP subnet, so traffic can stay on the local network.'],
-          ['Access switch', 'The switch learns the source MAC address and forwards the frame toward the destination MAC.'],
-          ['Destination device', 'The local device receives the request. The router is not needed for same-subnet traffic.'],
-          ['Your laptop', 'The reply returns across the switch. If the destination were on another subnet, the gateway would be needed.']
-        ]
-      },
-      remote: {
-        label: 'Reach another network',
-        steps: [
-          ['Your laptop', 'The subnet mask shows the destination is remote, so the packet is sent to the configured gateway.'],
-          ['Access switch', 'Layer 2 switching carries the frame to the gateway while the destination IP remains the remote host.'],
-          ['Router', 'The router compares routes, selects a next hop, and forwards the packet toward the destination network.'],
-          ['Remote network', 'Routers deliver the packet to the destination network; replies use a route back to your subnet.']
-        ]
-      }
-    };
-  }
-
-  function renderPacketJourney() {
-    var scenarios = packetJourneyScenarios();
-    var scenario = scenarios[studentCourseState.packetScenario] || scenarios.web;
-    var stepIndex = Math.min(studentCourseState.packetStep, scenario.steps.length - 1);
-    var steps = scenario.steps.map(function (step, index) {
-      var state = index < stepIndex ? ' is-complete' : index === stepIndex ? ' is-active' : '';
-      return '<li class="client-desk-packet-node' + state + '"' + (index === stepIndex ? ' aria-current="step"' : '') + '><span class="client-desk-packet-node-number">' + (index + 1) + '</span><strong>' + escapeHtml(step[0]) + '</strong></li>';
-    }).join('');
-    var scenarioButtons = Object.keys(scenarios).map(function (key) {
-      return '<button type="button" class="btn ' + (key === studentCourseState.packetScenario ? '' : 'ghost') + '" data-action="packet-scenario" data-scenario="' + key + '" aria-pressed="' + (key === studentCourseState.packetScenario) + '">' + escapeHtml(scenarios[key].label) + '</button>';
-    }).join('');
-    return '<section class="client-desk-card client-desk-packet-lab" aria-labelledby="packet-lab-title"><div class="client-desk-page-heading"><div><p class="client-desk-kicker">Interactive network lab</p><h3 id="packet-lab-title">Follow a packet</h3><p class="client-desk-footnote">Choose a situation, then step through what switches and routers do. This is a conceptual model, not live network traffic.</p></div></div><div class="client-desk-study-controls" role="group" aria-label="Packet journey scenario">' + scenarioButtons + '</div><ol class="client-desk-packet-path" aria-label="Packet path">' + steps + '</ol><div class="client-desk-packet-explanation" aria-live="polite"><strong>Step ' + (stepIndex + 1) + ': ' + escapeHtml(scenario.steps[stepIndex][0]) + '</strong><p>' + escapeHtml(scenario.steps[stepIndex][1]) + '</p></div><div class="client-desk-study-controls"><button type="button" class="btn" data-action="packet-next">' + (stepIndex === scenario.steps.length - 1 ? 'Restart journey' : 'Next hop') + '</button></div></section>';
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Explore a protocol visually, follow each event, then continue with the topic modules.</p></div></div>' + renderStudentExplainer() + '<div class="client-desk-service-grid">' + cards + '</div>';
   }
 
   function networkPracticeQuestions() {
@@ -2840,41 +2969,62 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'explainer-lesson') {
+      if (['explorer-protocol', 'explorer-category', 'explorer-layer', 'explorer-step', 'explorer-event', 'explorer-mode', 'explorer-prev', 'explorer-next', 'explorer-play', 'explorer-reset'].indexOf(action) !== -1) {
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-        var explainerIndex = Number(target.dataset.explainerIndex);
-        if (!networkExplainers()[explainerIndex]) throw new Error('This learning video is unavailable.');
-        stopStudentExplainer();
-        studentCourseState.explainerLesson = explainerIndex;
-        studentCourseState.explainerScene = 0;
-        renderDashboard();
-      } else if (action === 'explainer-scene') {
-        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-        var explainer = networkExplainers()[studentCourseState.explainerLesson];
-        var sceneIndex = Number(target.dataset.explainerScene);
-        if (!explainer || !explainer.scenes[sceneIndex]) throw new Error('This scene is unavailable.');
-        stopStudentExplainer();
-        studentCourseState.explainerScene = sceneIndex;
-        renderDashboard();
-      } else if (action === 'explainer-prev' || action === 'explainer-next') {
-        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-        var activeExplainer = networkExplainers()[studentCourseState.explainerLesson];
-        stopStudentExplainer();
-        studentCourseState.explainerScene = action === 'explainer-prev'
-          ? Math.max(0, studentCourseState.explainerScene - 1)
-          : Math.min(activeExplainer.scenes.length - 1, studentCourseState.explainerScene + 1);
-        renderDashboard();
-      } else if (action === 'explainer-play') {
-        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-        if (studentCourseState.explainerPlaying) {
-          stopStudentExplainer();
-          renderDashboard();
-        } else {
-          var activeVideo = networkExplainers()[studentCourseState.explainerLesson];
-          if (studentCourseState.explainerScene >= activeVideo.scenes.length - 1) studentCourseState.explainerScene = 0;
-          startStudentExplainer();
-          renderDashboard();
+        var explorerLesson = explorerLessonById(studentCourseState.explorerProtocol);
+        if (action === 'explorer-protocol') {
+          var selectedProtocol = protocolExplorerLessons().find(function (lesson) { return lesson.id === target.dataset.explorerProtocol; });
+          if (!selectedProtocol) throw new Error('This protocol lesson is unavailable.');
+          stopProtocolExplorer();
+          studentCourseState.explorerProtocol = selectedProtocol.id;
+          studentCourseState.explorerEvent = 0;
+        } else if (action === 'explorer-category') {
+          if (['all', 'core', 'application', 'security'].indexOf(target.dataset.explorerCategory) === -1) throw new Error('This protocol category is unavailable.');
+          studentCourseState.explorerCategory = target.dataset.explorerCategory;
+          var categoryMatch = explorerFilteredLessons();
+          if (categoryMatch.length && !categoryMatch.some(function (lesson) { return lesson.id === studentCourseState.explorerProtocol; })) {
+            studentCourseState.explorerProtocol = categoryMatch[0].id;
+            studentCourseState.explorerEvent = 0;
+            stopProtocolExplorer();
+          }
+        } else if (action === 'explorer-layer') {
+          if (['all', '1', '2', '3', '4', '5', '6', '7'].indexOf(target.dataset.explorerLayer) === -1) throw new Error('This OSI layer is unavailable.');
+          studentCourseState.explorerLayer = target.dataset.explorerLayer;
+          var layerMatch = explorerFilteredLessons();
+          if (layerMatch.length && !layerMatch.some(function (lesson) { return lesson.id === studentCourseState.explorerProtocol; })) {
+            studentCourseState.explorerProtocol = layerMatch[0].id;
+            studentCourseState.explorerEvent = 0;
+            stopProtocolExplorer();
+          }
+        } else if (action === 'explorer-step') {
+          var selectedStep = Number(target.dataset.explorerStep);
+          if (!explorerLesson.steps[selectedStep]) throw new Error('This protocol step is unavailable.');
+          stopProtocolExplorer();
+          studentCourseState.explorerEvent = explorerLesson.events.findIndex(function (event) { return event.step === selectedStep; });
+        } else if (action === 'explorer-event') {
+          var selectedEvent = Number(target.dataset.explorerEvent);
+          if (!explorerLesson.events[selectedEvent]) throw new Error('This packet event is unavailable.');
+          stopProtocolExplorer();
+          studentCourseState.explorerEvent = selectedEvent;
+        } else if (action === 'explorer-mode') {
+          if (['network', 'sequence'].indexOf(target.dataset.explorerMode) === -1) throw new Error('This visualization mode is unavailable.');
+          studentCourseState.explorerMode = target.dataset.explorerMode;
+        } else if (action === 'explorer-prev' || action === 'explorer-next') {
+          stopProtocolExplorer();
+          studentCourseState.explorerEvent = action === 'explorer-prev'
+            ? Math.max(0, studentCourseState.explorerEvent - 1)
+            : Math.min(explorerLesson.events.length - 1, studentCourseState.explorerEvent + 1);
+        } else if (action === 'explorer-play') {
+          if (studentCourseState.explorerPlaying) stopProtocolExplorer();
+          else {
+            if (studentCourseState.explorerEvent >= explorerLesson.events.length - 1) studentCourseState.explorerEvent = 0;
+            startProtocolExplorer();
+          }
+        } else if (action === 'explorer-reset') {
+          stopProtocolExplorer();
+          studentCourseState.explorerEvent = 0;
         }
+        renderDashboard();
       } else if (action === 'choose-account-type') {
         var roleSelect = portalRoot.querySelector('[name="portal_role"]');
         var accountType = target.dataset.accountType;
@@ -2883,18 +3033,6 @@
           button.className = 'btn ' + (button.dataset.accountType === accountType ? '' : 'ghost');
           button.setAttribute('aria-pressed', button.dataset.accountType === accountType ? 'true' : 'false');
         });
-      } else if (action === 'packet-scenario' || action === 'packet-next') {
-        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-        var scenarios = packetJourneyScenarios();
-        if (action === 'packet-scenario') {
-          if (!Object.prototype.hasOwnProperty.call(scenarios, target.dataset.scenario)) throw new Error('This packet scenario is unavailable.');
-          studentCourseState.packetScenario = target.dataset.scenario;
-          studentCourseState.packetStep = 0;
-        } else {
-          var scenarioLength = scenarios[studentCourseState.packetScenario].steps.length;
-          studentCourseState.packetStep = studentCourseState.packetStep >= scenarioLength - 1 ? 0 : studentCourseState.packetStep + 1;
-        }
-        renderDashboard();
       } else if (action === 'toggle-module') {
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
         var moduleIndex = Number(target.dataset.moduleIndex);
@@ -3348,6 +3486,9 @@
     var link = event.target.closest('[data-portal-page]');
     if (!link || link.getAttribute('aria-disabled') === 'true') return;
     event.preventDefault();
+    if (activeProfile && activeProfile.role === 'student' && ['dashboard', 'course'].indexOf(link.dataset.portalPage) === -1) {
+      stopProtocolExplorer();
+    }
     if (link.dataset.mentionId) {
       var markRead = await client.from('team_message_mentions').update({ read_at: new Date().toISOString() }).eq('id', link.dataset.mentionId);
       if (markRead.error) {
@@ -3463,6 +3604,16 @@
   }
 
   function handlePortalSearch(event) {
+    var explorerSearch = event.target.closest('[data-explorer-search]');
+    if (explorerSearch) {
+      if (!activeProfile || activeProfile.role !== 'student') return;
+      studentCourseState.explorerSearch = explorerSearch.value;
+      var protocolList = portalRoot.querySelector('[data-explorer-protocol-list]');
+      var protocolCount = portalRoot.querySelector('[data-explorer-count]');
+      if (protocolList) protocolList.innerHTML = renderExplorerProtocolList();
+      if (protocolCount) protocolCount.textContent = explorerFilteredLessons().length;
+      return;
+    }
     var chatSearchInput = event.target.closest('[data-team-chat-search]');
     if (chatSearchInput) {
       teamChatSearch = chatSearchInput.value;
@@ -3654,14 +3805,17 @@
   }
 
   async function handleChange(event) {
-    var explainerSpeed = event.target.closest('[data-action="explainer-speed"]');
-    if (explainerSpeed) {
+    var explorerSpeed = event.target.closest('[data-action="explorer-speed"]');
+    if (explorerSpeed) {
       if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-      studentCourseState.explainerSpeed = Number(explainerSpeed.value);
-      if (studentCourseState.explainerPlaying) {
-        startStudentExplainer();
-        renderDashboard();
+      var selectedSpeed = Number(explorerSpeed.value);
+      if ([0.5, 1, 1.5, 2].indexOf(selectedSpeed) === -1) {
+        setStatus('Choose one of the listed playback speeds.', true);
+        return;
       }
+      studentCourseState.explorerSpeed = selectedSpeed;
+      if (studentCourseState.explorerPlaying) startProtocolExplorer();
+      renderDashboard();
       return;
     }
     var projectFilter = event.target.closest('[data-project-filter]');
