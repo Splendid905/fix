@@ -40,6 +40,9 @@
   var studentCourseState = {
     activeLesson: 0,
     activeCategory: 'all',
+    courseQuery: '',
+    courseDomain: 'all',
+    selectedCourseChapter: '',
     quizAnswers: {},
     quizSubmitted: false,
     explorerProtocol: 'http',
@@ -1968,19 +1971,54 @@
     return '<section class="client-desk-owner-progress"><div><h2>Moved Today</h2>' + movedMarkup + '</div><div><h2>Stalled</h2>' + stalledMarkup + '</div></section>';
   }
 
-  function networkModules() {
+  function networkDomains() {
     return [
-      ['Networking Fundamentals', 'OSI/TCP-IP models, protocols, and network roles', 'reading'],
-      ['Network Devices and Topologies', 'Routers, switches, firewalls, and physical/logical layouts', 'lab'],
-      ['Cabling and Infrastructure', 'Copper, fiber, connectors, and structured cabling', 'video'],
-      ['IP Addressing and Subnetting', 'IPv4, IPv6, CIDR, addressing, and subnet calculations', 'lab'],
-      ['Ports and Protocols', 'Common TCP/UDP ports, DNS, DHCP, SMTP, SSH, and HTTP', 'flashcards'],
-      ['Wireless Networking', 'Wi-Fi standards, security, access points, and roaming', 'lab'],
-      ['Network Security', 'Segmentation, authentication, encryption, and common attacks', 'reading'],
-      ['Operations and Monitoring', 'Logs, SNMP, syslog, baselines, backups, and alerting', 'lab'],
-      ['Troubleshooting Methodology', 'Identify, test, isolate, implement, verify, and document', 'lab'],
-      ['Cloud and Virtualization', 'Virtual networks, SDN, cloud connectivity, and containers', 'reading'],
-      ['Exam Readiness', 'Timed mock exams, weak-domain review, and exam strategy', 'quiz']
+      ['1', 'Networking Concepts', '23%'],
+      ['2', 'Network Implementation', '20%'],
+      ['3', 'Network Operations', '19%'],
+      ['4', 'Network Security', '14%'],
+      ['5', 'Network Troubleshooting', '24%']
+    ];
+  }
+
+  function networkCurriculum() {
+    return [
+      ['1-1', '1', 'Models, encapsulation, and standards', 'Use the OSI and TCP/IP models to explain how application data becomes bits on a link and how each layer contributes its own control information.', 'Trace one web request from application data through transport ports, IP addressing, a link-layer frame, and physical transmission. Encapsulation adds headers as data moves down the stack; receiving devices process those headers in reverse. Models are diagnostic maps, not a guarantee that every vendor implements identical boundaries.', 'Map a DNS query to its application, transport, network, and link-layer responsibilities.', 'When a packet capture shows an Ethernet frame carrying IPv4 and TCP, those are nested layers of the same communication.'],
+      ['1-2', '1', 'Network types, topologies, and architectures', 'Compare LAN, WAN, WLAN, PAN, SOHO, campus, data-center, and branch designs, and identify the tradeoffs of common topologies.', 'Star designs simplify endpoint isolation but depend on central devices. Mesh designs add path redundancy at extra cost and complexity. Three-tier campus designs separate access, distribution, and core roles; collapsed-core designs combine layers for smaller environments. Spine-leaf is common where predictable east-west data-center paths matter.', 'Choose the topology for a small branch that needs simple administration and a resilient uplink to headquarters.', 'A star topology with a redundant routed uplink can be a practical branch design; resilience is a property of the links and devices, not just the drawing.'],
+      ['1-3', '1', 'Network devices and appliance roles', 'Distinguish forwarding, security, access, and storage devices, including routers, multilayer switches, firewalls, IDS/IPS, proxies, load balancers, APs, controllers, modems, ONTs, and VPN concentrators.', 'A switch forwards frames within a Layer 2 domain; a router forwards IP packets between networks. A firewall enforces traffic policy, while IDS/IPS tools detect or block suspicious activity. Proxies and load balancers mediate application flows. Modems, ONTs, and media converters adapt provider or physical interfaces; they do not replace routing policy.', 'A service is reachable from one VLAN but not another. Which appliance and configuration boundary should be inspected first?', 'Check the Layer 3 gateway and its routing or access-control policy before replacing a device that is already switching local traffic.'],
+      ['1-4', '1', 'IPv4 addressing and subnetting', 'Interpret address, prefix, network, host, broadcast, gateway, public/private, loopback, link-local, and multicast roles; calculate subnet boundaries and usable ranges.', 'A prefix length counts network bits; the remaining bits identify host addresses within the subnet. For ordinary IPv4 subnets, calculate the block size from the mask, identify the network and broadcast boundaries, and exclude those two addresses when counting usable hosts. Private ranges are not Internet-routable without translation; 169.254/16 is link-local and often signals missing DHCP configuration.', 'For 192.168.10.45/27, identify the containing block, its network address, broadcast address, and usable range.', 'A /27 has blocks of 32 addresses in the last octet: .32 through .63, with usable host addresses .33 through .62.'],
+      ['1-5', '1', 'IPv6 addressing and neighbor discovery', 'Read IPv6 notation and prefixes; recognize global unicast, unique-local, link-local, loopback, multicast, and anycast use.', 'IPv6 compresses consecutive zero groups once with :: and omits leading zeroes inside a group. Link-local addresses support communication on a local link; global unicast addresses are used for routed communication. Neighbor Discovery Protocol (NDP) uses ICMPv6 for address resolution and router discovery, replacing ARP functions without broadcast.', 'A host has a valid IPv6 address but no default route. What network advertisement should you inspect?', 'Check whether a router advertisement supplies the default-router information and prefix settings expected on that link.'],
+      ['1-6', '1', 'Ports, transport, and common services', 'Relate TCP and UDP behavior to common services and recognize frequently tested service ports.', 'TCP establishes a connection and provides ordered, acknowledged delivery; UDP has less transport overhead and leaves reliability to the application. Learn the purpose as well as the port: DNS 53, DHCP 67/68, SSH 22, HTTP/HTTPS 80/443, NTP 123, SNMP 161/162, SMTP 25/587, LDAP/LDAPS 389/636, SMB 445, RDP 3389, and common mail retrieval ports 110/143/993/995.', 'A device can reach a server by IP but cannot open its website by name. Which layers and services should be tested separately?', 'Test DNS resolution separately from IP reachability, then verify the web service and its TCP connection on the expected port.'],
+      ['1-7', '1', 'Media, connectors, and transceivers', 'Compare twisted-pair copper, coaxial cable, single-mode and multimode fiber, and common copper/fiber connector and transceiver types.', 'Select media for distance, bandwidth, interference, environment, and cost. Copper Ethernet commonly uses twisted pairs and 8P8C connectors; fiber uses connector/transceiver pairs such as LC with SFP-family optics. Single-mode fiber supports longer reaches than multimode; multimode is common for shorter building links. Verify fiber type, wavelength, speed, and optic compatibility at both ends.', 'A new fiber link has no light despite correct switch configuration. Which physical compatibility details should be checked?', 'Match fiber mode, connector cleanliness and type, optic wavelength, speed, and transmit/receive polarity at both endpoints.'],
+      ['1-8', '1', 'Cloud, virtualization, and software-defined networking', 'Explain cloud service and deployment models, virtual networks, hypervisors, containers, SDN, NFV, and infrastructure as code.', 'IaaS exposes compute and network building blocks, PaaS provides a managed application platform, and SaaS delivers a finished application. Public, private, hybrid, and community describe deployment approaches. Virtual switches, overlays, VPC/VNet constructs, and network functions implemented in software let teams segment and scale networks without equating a virtual design with automatic security.', 'A team needs isolated cloud subnets connected to its office through an encrypted tunnel. Which design pieces are required?', 'Plan the cloud virtual network, non-overlapping address space, route exchange, access policy, and a site-to-site VPN or private interconnect.'],
+      ['2-1', '2', 'Routing, forwarding, and route selection', 'Read routing tables and distinguish connected, static, default, and dynamically learned routes.', 'Routers choose a next hop using the most specific matching prefix, then use route metrics and administrative preference to choose among candidates for that prefix. Static routes are predictable but require maintenance. Dynamic protocols exchange reachability and adapt to topology changes; a default route handles destinations without a more specific match.', 'A router has both a default route and a /24 route for the destination. Which route is selected?', 'The /24 route wins because longest-prefix match selects the most specific destination network.'],
+      ['2-2', '2', 'Dynamic routing protocols and redundancy', 'Compare common routing protocol roles and gateway redundancy mechanisms.', 'OSPF is a link-state interior gateway protocol used within an organization; BGP exchanges reachability between autonomous systems and applies policy. EIGRP is an advanced distance-vector protocol associated with Cisco environments. First-hop redundancy protocols such as HSRP and VRRP let hosts use a virtual gateway address that can move between routers after failure.', 'A default gateway fails, but a second router is healthy. What capability keeps clients using the same gateway address?', 'A configured first-hop redundancy group can transfer the virtual gateway role to the standby router.'],
+      ['2-3', '2', 'Switching, VLANs, and trunks', 'Configure the concepts behind access ports, VLAN membership, 802.1Q trunks, native VLANs, and inter-VLAN routing.', 'VLANs create separate Layer 2 broadcast domains. Access ports normally carry one client VLAN; trunks carry multiple VLANs between devices using tags. Hosts in different VLANs need a Layer 3 gateway, such as a router or multilayer switch. Ensure both sides agree on VLAN membership, allowed VLANs, and native VLAN settings.', 'A workstation can communicate within its VLAN but not with a printer in another VLAN. What function is required?', 'Inter-VLAN routing must exist, and its gateway policy must permit the required traffic.'],
+      ['2-4', '2', 'Loop prevention, link aggregation, and QoS', 'Explain the purpose of STP-family protocols, redundant links, link aggregation, and quality-of-service policies.', 'Redundant Layer 2 links can create broadcast storms and unstable MAC learning. Spanning Tree Protocol blocks selected paths to maintain a loop-free topology while preserving a backup. Link aggregation combines compatible parallel links into one logical connection for capacity and resilience; both endpoints must agree on member links and settings. QoS classifies or marks traffic so time-sensitive flows can receive appropriate treatment during congestion; it does not create additional bandwidth.', 'Voice calls break up when a link is congested. What should the technician inspect besides raw link capacity?', 'Verify queueing and QoS classification across the path, and confirm voice traffic markings are trusted and preserved where intended.'],
+      ['2-5', '2', 'Wireless standards, bands, and channels', 'Compare Wi-Fi generations, frequency bands, channel widths, channel reuse, MIMO, OFDMA, and roaming behavior.', '2.4 GHz generally reaches farther but has fewer non-overlapping channel choices; 5 and 6 GHz can offer more capacity with different range and device-support tradeoffs. Wider channels can raise peak throughput while increasing interference risk. Wi-Fi 6/6E adds efficiency features such as OFDMA; Wi-Fi 7 adds multi-link capabilities. Plan channels, power, and overlap for the client density and environment.', 'Many nearby access points overlap on the same channel and users report poor throughput. What should a wireless survey guide?', 'Use a site survey and channel plan to reduce co-channel interference while maintaining coverage and roaming overlap.'],
+      ['2-6', '2', 'Wireless deployment and security configuration', 'Plan access points, antennas, controllers, SSIDs, authentication, encryption, guest access, and roaming.', 'Place APs based on coverage and capacity rather than convenience alone. Directional antennas shape coverage; omnidirectional antennas radiate broadly. Separate guest and internal access, select supported WPA2/WPA3 modes, prefer enterprise authentication when centrally managed, and validate client compatibility before retiring older security modes.', 'Guests need Internet access but must not reach staff workstations. How should the SSID be connected?', 'Place guest clients in a separate VLAN or equivalent segment and apply gateway/firewall policy that allows Internet access but denies internal networks.'],
+      ['2-7', '2', 'WAN, Internet, and provider connectivity', 'Recognize common WAN access approaches, provider handoffs, VPNs, and service demarcation responsibilities.', 'Provider services may arrive over fiber, cable, DSL, cellular, or dedicated circuits. Identify the demarcation point, handoff type, bandwidth, service-level commitments, and ownership boundary before troubleshooting. Site-to-site VPNs encrypt routed traffic over an untrusted underlay; private circuits change the transport path but do not remove the need for security controls.', 'A branch circuit is down and local switching is healthy. What evidence helps distinguish provider trouble from an internal edge fault?', 'Check interface state, handoff and power, edge-router logs, circuit identifiers, and whether the fault is at or beyond the provider demarcation.'],
+      ['2-8', '2', 'Physical installation and structured cabling', 'Plan racks, patch panels, MDF/IDF locations, cable pathways, labeling, power, grounding, and environmental conditions.', 'Use structured cabling so permanent runs terminate at documented patch panels and are not improvised device-to-device links. Keep copper within its rated channel length and route it away from interference sources. Provide rack airflow, secure equipment, redundant power where required, UPS capacity, grounding, and clear labels at both ends.', 'A closet switch repeatedly shuts down during warm afternoons. Which installation conditions should be checked?', 'Inspect cooling and airflow, blocked vents, ambient temperature, dust, rack loading, and the room’s power and UPS status.'],
+      ['3-1', '3', 'Network documentation and asset management', 'Maintain useful physical and logical diagrams, inventories, IP address records, circuit details, and configuration references.', 'Documentation should answer who owns a device, where it is, what it connects to, which addresses and services it uses, and how to recover it. Keep diagrams and IPAM current through approved change processes. Protect configuration backups because they may reveal credentials, topology, or security policy.', 'A technician cannot identify which switch port serves a classroom during an outage. Which records prevent repeat delays?', 'Keep port maps, physical/logical diagrams, labels, and asset ownership records synchronized with verified changes.'],
+      ['3-2', '3', 'Monitoring, telemetry, and baselines', 'Select monitoring methods including SNMP, syslog, flow records, packet capture, APIs, and threshold-based alerts.', 'A baseline records normal utilization, latency, error rates, and availability so deviations have context. SNMPv3 provides authenticated and encrypted management where supported. Syslog centralizes event messages; flow telemetry summarizes conversations; packet capture reveals protocol exchanges. Tune alerts to useful thresholds and protect the management plane.', 'Traffic doubled after a maintenance window, but users see no issue. How can monitoring tell whether this is abnormal?', 'Compare interface and flow measurements to an established time-aware baseline and validate service impact before escalating.'],
+      ['3-3', '3', 'Configuration, change, and lifecycle management', 'Apply configuration control, change planning, maintenance windows, rollback plans, firmware management, and end-of-life tracking.', 'Record the intended change, risk, affected services, approvals, validation criteria, and rollback steps before implementation. Back up the current configuration and make one controlled change at a time when practical. Track firmware vulnerabilities and device end-of-support dates so technical debt does not become an outage or security gap.', 'A routing change caused loss of a remote site. What preparation makes recovery controlled?', 'Use the approved rollback plan, restore the known-good configuration, verify routes and reachability, and record the outcome.'],
+      ['3-4', '3', 'High availability, resilience, and recovery', 'Compare redundancy, failover, load balancing, backup strategies, disaster recovery, RTO, and RPO.', 'Redundant links, power, devices, and paths reduce single points of failure only when failure domains and failover behavior are tested. Load balancing distributes work; it does not itself guarantee application recovery. RTO is the target time to restore service; RPO is the acceptable data-loss interval. Keep offline or protected configuration backups and rehearse recovery steps.', 'A service can tolerate only five minutes of lost configuration changes and must return within one hour. Which recovery targets are being stated?', 'The one-hour restoration target is the RTO; the five-minute acceptable loss interval is the RPO.'],
+      ['3-5', '3', 'Core network services: DNS, DHCP, NTP, and AAA', 'Explain how DNS, DHCP, NTP, directory, and authentication/authorization/accounting services support network operation.', 'DNS maps names to records; DHCP leases addresses and options; NTP aligns clocks for logs and authentication; AAA centralizes access decisions and accounting. Check the client’s actual server, scope, lease, resolver, and time source rather than assuming a service is healthy because its server responds to ping. Redundant service instances should have tested, consistent configuration.', 'New clients receive addresses but cannot resolve names, while existing clients work. What service data narrows the cause?', 'Inspect DHCP-provided DNS options and leases, then query the configured resolver for the affected records.'],
+      ['3-6', '3', 'Remote access and management planes', 'Secure administrative and user access using VPN types, SSH, RDP, out-of-band access, and least-privilege management networks.', 'A remote-access VPN connects an individual client; a site-to-site VPN links routed networks. Encrypt management sessions with SSH or protected web interfaces, restrict them to authorized source networks, and use strong authentication. Out-of-band management uses a separate path that can remain available when production networking fails; protect it as sensitive infrastructure.', 'Administrators need device access during an outage of the production WAN. What should be designed in advance?', 'Provide tested out-of-band management with separate access controls, protected credentials, and documented escalation procedures.'],
+      ['3-7', '3', 'Policies, service levels, and operational procedures', 'Use acceptable-use, access, incident, backup, maintenance, and escalation policies alongside service-level targets.', 'Policies define approved behavior and ownership; procedures make recurring work repeatable. SLAs describe measurable service expectations such as availability or response time, while internal operational targets guide teams. Keep escalation contacts and maintenance communications current, and document exceptions rather than silently bypassing policy.', 'A circuit repeatedly misses its contracted availability target. What operational records support escalation?', 'Compare timestamped monitoring, incident records, outage duration, and the provider’s agreed SLA measurement rules.'],
+      ['4-1', '4', 'Security principles and network boundaries', 'Apply confidentiality, integrity, availability, least privilege, defense in depth, and segmentation to network design.', 'Network location alone is not proof of trust. Define boundaries for users, servers, management, guests, and sensitive systems, then permit only necessary flows. Use defense in depth so an access control, endpoint control, and monitoring layer do not all depend on the same assumption. Align controls with data classification and applicable policy.', 'A compromised guest device should not be able to scan internal servers. Which design principle limits its reach?', 'Segmentation with default-deny policy limits the guest device to explicitly permitted destinations.'],
+      ['4-2', '4', 'Common network attacks and indicators', 'Recognize network-focused threats such as rogue DHCP servers, rogue or evil-twin APs, ARP/DNS spoofing, VLAN hopping, MAC flooding, on-path attacks, and denial of service.', 'Understand the attacker’s goal and the evidence a technician may see: unexpected MAC movement, duplicate address warnings, suspicious DNS answers, unauthorized DHCP offers, authentication failures, unusual broadcast volume, or traffic spikes from a denial-of-service attempt. A symptom is not proof of compromise; preserve relevant logs and follow the incident process before making disruptive changes.', 'Users connect to a look-alike wireless network and receive an unexpected captive portal. Which threat should be considered?', 'An evil-twin access point may be impersonating a trusted SSID; verify AP identity and report it through incident response.'],
+      ['4-3', '4', 'Secure protocols and cryptography in transit', 'Choose protected management and application protocols and explain the limits of encryption and certificates.', 'Prefer HTTPS, SSH, SFTP, SNMPv3, and protected mail or directory protocols over plaintext alternatives. TLS protects data in transit when certificates, names, trust chains, and cipher settings are validated. Encryption does not correct weak authorization or compromised endpoints. Retire insecure protocols where possible and monitor necessary exceptions.', 'A browser shows a certificate-name mismatch on an internal service. What is the safe next step?', 'Validate the service name and certificate chain with the service owner; do not train users to bypass certificate validation.'],
+      ['4-4', '4', 'Access control, identity, and NAC', 'Use authentication, authorization, accounting, MFA, 802.1X, RADIUS, certificates, and network access control in a layered design.', 'Authentication verifies identity; authorization determines allowed actions; accounting records activity. 802.1X can gate wired or wireless access through an authenticator and an authentication server such as RADIUS. MFA reduces risk from stolen passwords, while NAC can apply posture-based access. Plan guest and failure behavior so controls do not create an unsafe bypass.', 'A user authenticates successfully but cannot reach a required server. Which AAA stage determines the permitted access?', 'Authorization controls which resources that authenticated identity is allowed to use.'],
+      ['4-5', '4', 'Hardening, filtering, and secure segmentation', 'Harden infrastructure with ACLs, firewall policies, port security, secure defaults, patching, disabled unused interfaces, and protected management access.', 'Use explicit rules with documented owners and review dates. Limit management to trusted paths, replace default credentials, update firmware, disable unused services and ports, and log security-relevant decisions. VLAN separation is not a security boundary by itself: enforce policy at a routed firewall or equivalent control point and test both allowed and denied flows.', 'A new server VLAN exists but clients from every department can still connect to it. What additional control is needed?', 'Apply and validate Layer 3 access policy or firewall rules; creating a VLAN alone does not restrict routed traffic.'],
+      ['5-1', '5', 'Troubleshooting method and evidence', 'Use a repeatable workflow: identify symptoms, establish a theory, test it, plan a fix, implement or escalate, verify, and document.', 'Start with scope, affected users, timing, recent changes, and business impact. Separate observed facts from assumptions; test the simplest likely cause without increasing risk. If evidence disproves a theory, revise it. Obtain approvals for disruptive actions, define success criteria, verify end-to-end function, and record the final state.', 'One floor lost connectivity shortly after a switch change. What information should be gathered before changing more settings?', 'Identify the affected VLANs and ports, compare them with unaffected areas, review the change and logs, and test a specific theory.'],
+      ['5-2', '5', 'Troubleshooting tools and command line', 'Choose tools to inspect addressing, reachability, paths, name resolution, routes, sockets, wireless conditions, cabling, and packet behavior.', 'Use ipconfig/ifconfig/ip for interface settings, ping for permitted ICMP reachability, traceroute for hop behavior, dig/nslookup for DNS, route/ip route for local routes, and ss/netstat for sockets. Cable testers validate physical wiring; Wi-Fi analyzers show channel conditions; protocol analyzers inspect authorized captures. A failed ping alone does not prove a service is down.', 'A host can reach a service by IP but not by hostname. Which focused test separates name resolution from routing?', 'Query the configured DNS resolver with dig or nslookup and compare its answer with the expected record.'],
+      ['5-3', '5', 'Physical and interface faults', 'Diagnose media, connector, transceiver, power, PoE, duplex, speed, interface-state, and signal-quality problems.', 'Check link lights and administrative/operational state, then inspect error counters, negotiated speed and duplex, cable type and termination, optic compatibility, and PoE budget. Rising CRC errors can indicate physical-layer problems; a down interface may be disabled, disconnected, or unsupported. Change one variable at a time and verify counters after the fix.', 'A link is up but CRC errors rise rapidly after a cable replacement. What should be inspected?', 'Check cable category and termination, connector condition, interference, transceiver compatibility, and both endpoint counters.'],
+      ['5-4', '5', 'Switching and VLAN symptoms', 'Isolate wrong VLAN assignment, trunk mismatches, spanning-tree behavior, loops, port-security actions, and MAC-table problems.', 'Compare an affected port with a known-good port, including access VLAN, trunk allowed list, native VLAN, port state, and authentication policy. A broadcast storm or flapping MAC may point to a Layer 2 loop or unstable path. Inspect spanning-tree events before disabling protections that prevent loops.', 'One phone and workstation on a shared port have network access, but the phone has no voice service. What should be checked?', 'Verify the voice VLAN, LLDP/CDP negotiation as applicable, trunk or access-port configuration, and the phone’s DHCP scope.'],
+      ['5-5', '5', 'Routing and addressing symptoms', 'Troubleshoot duplicate addresses, wrong masks, missing gateways, route selection, ACLs, and asymmetric paths.', 'Compare the host address, prefix, gateway, DNS settings, and lease with a working peer. Follow the route table and longest-prefix match at each Layer 3 hop. Confirm return routes as well as forward routes; asymmetric routing and stateful filters can break otherwise valid flows. Avoid changing a subnet before checking for overlap and DHCP scope errors.', 'A host reaches same-subnet devices but cannot reach another subnet. What local settings are the first checks?', 'Verify the host prefix and default gateway, then test gateway reachability and inspect the router’s route and policy.'],
+      ['5-6', '5', 'DNS, DHCP, and service failures', 'Distinguish address-assignment, name-resolution, time, and application-service failures using targeted evidence.', 'A DHCP pool can be exhausted even while the server is online; inspect scope utilization, relay configuration, VLAN reachability, and lease state. DNS may fail due to stale records, wrong resolvers, delegation, or blocked queries. Confirm the application port and server listener after basic IP reachability; do not infer service health from a successful ping.', 'New devices fail to obtain an address on one VLAN while existing devices continue working. What should be checked?', 'Inspect that VLAN’s DHCP scope, relay/helper address, trunk path, pool capacity, and server logs.'],
+      ['5-7', '5', 'Performance, congestion, and packet loss', 'Investigate throughput, latency, jitter, errors, utilization, congestion, MTU mismatch, and packet loss with baselines and measurements.', 'Measure from more than one point and compare wired versus wireless, local versus remote, and peak versus quiet periods. Interface drops and queue depth suggest congestion; high latency may be introduced at a specific hop or service. MTU mismatch can cause selective failures, especially when larger packets or tunnels are involved. Avoid changing speed settings without confirming both endpoints.', 'Small requests work but large transfers stall across a VPN. Which network property deserves focused testing?', 'Check path MTU and fragmentation behavior along the tunnel, alongside packet loss and interface counters.'],
+      ['5-8', '5', 'Wireless and security symptom triage', 'Separate coverage, interference, capacity, authentication, roaming, and security-policy causes of wireless failure.', 'Map symptoms to location, device type, band, SSID, and time. Weak signal suggests coverage or client placement; strong signal with poor service may indicate interference, contention, or upstream faults. Authentication failures call for identity and RADIUS evidence. Confirm the AP is authorized before connecting users to an unfamiliar network.', 'Only older 2.4 GHz devices disconnect near a busy microwave area while wired users are unaffected. What is a likely line of inquiry?', 'Investigate 2.4 GHz interference and channel utilization, then test a planned channel or band change.']
     ];
   }
 
@@ -2287,59 +2325,124 @@
       renderExplorerPacketFlow(lesson, currentEvent) + '</main>' + renderExplorerStepDetails(lesson, currentEvent) + '</div></section>';
   }
 
-  function studentProgressKey() {
-    return 'fixerctrl.student-progress.' + (activeProfile ? activeProfile.id : 'guest');
+  function studentChapterProgressKey() {
+    return 'fixerctrl.student-curriculum-v1.' + (activeProfile ? activeProfile.id : 'guest');
   }
 
-  function studentCompletedModules() {
+  function studentCompletedChapters() {
     try {
-      return JSON.parse(localStorage.getItem(studentProgressKey()) || '[]');
+      var completed = JSON.parse(localStorage.getItem(studentChapterProgressKey()) || '[]');
+      var chapterIds = networkCurriculum().map(function (chapter) { return chapter[0]; });
+      return Array.isArray(completed) ? completed.filter(function (chapterId, index) {
+        return chapterIds.indexOf(chapterId) !== -1 && completed.indexOf(chapterId) === index;
+      }) : [];
     } catch (error) {
       return [];
     }
   }
 
-  function saveStudentCompletedModules(completed) {
-    localStorage.setItem(studentProgressKey(), JSON.stringify(completed));
+  function saveStudentCompletedChapters(completed) {
+    localStorage.setItem(studentChapterProgressKey(), JSON.stringify(completed));
   }
 
   function renderStudentDashboard() {
-    var completed = studentCompletedModules();
-    var percent = Math.round(completed.length / networkModules().length * 100);
-    var modules = networkModules();
-    var nextIndex = modules.findIndex(function (module, index) { return completed.indexOf(index) === -1; });
-    var next = nextIndex >= 0 ? modules[nextIndex] : modules[modules.length - 1];
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Free launch access</p><h2>CompTIA Network+ N10-009</h2><p class="client-desk-footnote">Exam preparation for networking fundamentals, infrastructure, operations, security, and troubleshooting.</p></div><a class="btn" href="#portal-course" data-portal-page="course">Continue course</a></div>' +
-      '<section class="client-desk-summary-strip" aria-label="Study summary"><article><span>Progress</span><strong>' + percent + '%</strong></article><article><span>Modules completed</span><strong>' + completed.length + '/' + modules.length + '</strong></article><article><span>Exam mode</span><strong>Free</strong></article></section>' +
+    var completed = studentCompletedChapters();
+    var chapters = networkCurriculum();
+    var domains = networkDomains();
+    var percent = Math.round(completed.length / chapters.length * 100);
+    var next = chapters.find(function (chapter) { return completed.indexOf(chapter[0]) === -1; });
+    var domainProgress = domains.map(function (domain) {
+      var total = chapters.filter(function (chapter) { return chapter[1] === domain[0]; }).length;
+      var done = chapters.filter(function (chapter) { return chapter[1] === domain[0] && completed.indexOf(chapter[0]) !== -1; }).length;
+      return '<article><span>' + escapeHtml(domain[1]) + '</span><strong>' + done + ' / ' + total + '</strong></article>';
+    }).join('');
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Free launch access · N10-009</p><h2>CompTIA Network+</h2><p class="client-desk-footnote">A structured study path across all five exam domains, with searchable chapters, practice, references, and a visual protocol lab.</p></div><a class="btn" href="#portal-course" data-portal-page="course">Continue course</a></div>' +
+      '<section class="client-desk-summary-strip" aria-label="Study summary"><article><span>Course progress</span><strong>' + percent + '%</strong></article><article><span>Chapters complete</span><strong>' + completed.length + ' / ' + chapters.length + '</strong></article><article><span>Practice questions</span><strong>' + networkPracticeQuestions().length + '</strong></article></section>' +
+      '<section class="client-desk-card"><h3>Progress by exam domain</h3><div class="client-desk-summary-strip">' + domainProgress + '</div></section>' +
       renderStudentExplainer() +
-      '<section class="client-desk-card"><h3>Continue studying</h3><p><strong>' + escapeHtml(next[0]) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(next[1]) + '</p><a class="btn ghost" href="#portal-course" data-portal-page="course">Open learning area</a></section>' +
-      '<section class="client-desk-card"><h3>This week’s recommended plan</h3><ol><li>Complete IP addressing and subnetting practice</li><li>Review common ports and protocols</li><li>Take the 12-question scenario knowledge check</li><li>Revisit every incorrect answer and document the reason</li></ol></section>';
+      '<section class="client-desk-card"><h3>Continue studying</h3>' + (next
+        ? '<p><strong>' + escapeHtml(next[0].replace('-', '.') + ' · ' + next[2]) + '</strong></p><p class="client-desk-footnote">' + escapeHtml(next[3]) + '</p><a class="btn ghost" href="#portal-course" data-portal-page="course" data-open-course-chapter="' + escapeHtml(next[0]) + '">Open next chapter</a>'
+        : '<p>You have marked every chapter complete. Revisit a domain or use the knowledge check to keep practicing.</p><a class="btn ghost" href="#portal-course" data-portal-page="course" data-open-course-domain="all">Review all chapters</a>') + '</section>' +
+      '<section class="client-desk-card"><h3>Suggested study loop</h3><ol><li>Read a chapter and explain the concept in your own words.</li><li>Use Network Explorer or the subnetting visualizer to test your understanding.</li><li>Answer a scenario question, then review the linked explanation.</li><li>Mark the chapter complete only after you can explain its checkpoint.</li></ol></section>';
   }
 
   function renderStudentCourse() {
-    var modules = networkModules();
-    var completed = studentCompletedModules();
-    var cards = modules.map(function (module, index) {
-      var done = completed.indexOf(index) !== -1;
-      return '<article class="client-desk-card"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Module ' + (index + 1) + ' / ' + module[2] + '</p><h3>' + escapeHtml(module[0]) + '</h3><p>' + escapeHtml(module[1]) + '</p></div><strong>' + (done ? 'Completed' : 'Not started') + '</strong></div><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-module" data-module-index="' + index + '">' + (done ? 'Mark incomplete' : 'Mark complete') + '</button></article>';
+    var domains = networkDomains();
+    var chapters = networkCurriculum();
+    var completed = studentCompletedChapters();
+    var domainFilters = [['all', 'All domains']].concat(domains.map(function (domain) {
+      return [domain[0], domain[0] + ' · ' + domain[1] + ' (' + domain[2] + ')'];
+    })).map(function (domain) {
+      var selected = studentCourseState.courseDomain === domain[0];
+      return '<button type="button" class="client-desk-course-filter' + (selected ? ' is-active' : '') + '" data-action="course-domain" data-course-domain="' + escapeHtml(domain[0]) + '" aria-pressed="' + selected + '">' + escapeHtml(domain[1]) + '</button>';
     }).join('');
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009</p><h2>Learning Course</h2><p class="client-desk-footnote">Explore a protocol visually, follow each event, then continue with the topic modules.</p></div></div>' + renderStudentExplainer() + '<div class="client-desk-service-grid">' + cards + '</div>';
+    var cards = chapters.map(function (chapter) {
+      var domain = domains.find(function (item) { return item[0] === chapter[1]; });
+      var done = completed.indexOf(chapter[0]) !== -1;
+      var open = studentCourseState.selectedCourseChapter === chapter[0];
+      return '<article class="client-desk-card client-desk-course-chapter" data-course-chapter="' + escapeHtml(chapter[0]) + '" data-course-domain="' + escapeHtml(chapter[1]) + '"><div class="client-desk-service-card-heading"><div><p class="client-desk-kicker">Objective ' + escapeHtml(chapter[0].replace('-', '.')) + ' · Domain ' + escapeHtml(domain[0]) + ': ' + escapeHtml(domain[1]) + ' (' + escapeHtml(domain[2]) + ')</p><h3>' + escapeHtml(chapter[2]) + '</h3><p>' + escapeHtml(chapter[3]) + '</p></div><strong>' + (done ? 'Completed' : 'In study path') + '</strong></div><details class="client-desk-course-lesson"' + (open ? ' open' : '') + '><summary>Study this chapter</summary><p>' + escapeHtml(chapter[4]) + '</p><section><h4>Check your understanding</h4><p>' + escapeHtml(chapter[5]) + '</p><details><summary>Reveal a worked direction</summary><p>' + escapeHtml(chapter[6]) + '</p></details></section></details><button class="btn ' + (done ? 'ghost' : '') + '" type="button" data-action="toggle-chapter" data-chapter-id="' + escapeHtml(chapter[0]) + '">' + (done ? 'Mark incomplete' : 'Mark chapter complete') + '</button></article>';
+    }).join('');
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">CompTIA Network+ N10-009 · ' + chapters.length + ' original study chapters</p><h2>Learning Course</h2><p class="client-desk-footnote">Search by topic or objective, filter by exam domain, and expand a chapter for its explanation and checkpoint.</p></div></div>' +
+      '<section class="client-desk-course-toolbar"><div class="field"><label class="client-desk-label" for="courseChapterSearch">Search chapters</label><input id="courseChapterSearch" type="search" data-course-search placeholder="Try subnetting, VLAN, DNS, wireless, or troubleshooting" value="' + escapeHtml(studentCourseState.courseQuery) + '"></div><div class="client-desk-course-filters" role="group" aria-label="Filter chapters by exam domain">' + domainFilters + '</div><p class="client-desk-form-status" data-course-count aria-live="polite">' + chapters.length + ' chapters</p></section>' +
+      '<p class="client-desk-empty" data-course-empty hidden>No chapters match. Try a broader search or choose All domains.</p><div class="client-desk-study-layout" data-course-chapters>' + cards + '</div>' +
+      '<p class="client-desk-footnote">The chapter labels are an original study map aligned to the public N10-009 domain blueprint, not official CompTIA objective text. Confirm the current objectives with CompTIA.</p>';
+  }
+
+  function applyStudentCourseFilters() {
+    if (!portalRoot) return;
+    var query = studentCourseState.courseQuery.trim().toLowerCase();
+    var cards = portalRoot.querySelectorAll('[data-course-chapter]');
+    var visible = 0;
+    cards.forEach(function (card) {
+      var matchesDomain = studentCourseState.courseDomain === 'all' || card.dataset.courseDomain === studentCourseState.courseDomain;
+      var matchesText = !query || card.textContent.toLowerCase().includes(query);
+      card.hidden = !matchesDomain || !matchesText;
+      if (!card.hidden) visible++;
+    });
+    var count = portalRoot.querySelector('[data-course-count]');
+    var empty = portalRoot.querySelector('[data-course-empty]');
+    if (count) count.textContent = visible + ' of ' + cards.length + ' chapters';
+    if (empty) empty.hidden = visible > 0;
+  }
+
+  function applyStudyResourceSearch(query) {
+    if (!portalRoot) return;
+    var normalized = query.trim().toLowerCase();
+    var sections = portalRoot.querySelectorAll('[data-study-section]');
+    var visible = 0;
+    sections.forEach(function (section) {
+      section.hidden = Boolean(normalized) && !section.textContent.toLowerCase().includes(normalized);
+      if (!section.hidden) visible++;
+    });
+    var count = portalRoot.querySelector('[data-resource-count]');
+    var empty = portalRoot.querySelector('[data-resource-empty]');
+    if (count) count.textContent = visible + ' of ' + sections.length + ' reference sections';
+    if (empty) empty.hidden = visible > 0;
   }
 
   function networkPracticeQuestions() {
     return [
-      ['A workstation can reach devices on its LAN but not remote networks. Which setting should you check first?', ['Default gateway', 'DNS suffix', 'Screen resolution', 'Loopback address'], 0, 'The default gateway forwards traffic to other IP networks.'],
-      ['Which device forwards traffic between IP subnets?', ['Hub', 'Layer 2 switch', 'Router', 'Repeater'], 2, 'Routers make forwarding decisions using Layer 3 addresses and routing information.'],
-      ['A user enters a hostname and receives the wrong IP address. Which service is the most likely cause?', ['DHCP', 'DNS', 'NTP', 'SNMP'], 1, 'DNS resolves hostnames to records such as IPv4 A and IPv6 AAAA addresses.'],
-      ['How many usable host addresses are in a typical IPv4 /27 subnet?', ['14', '30', '32', '62'], 1, 'A /27 leaves 5 host bits: 2^5 addresses, minus network and broadcast, gives 30 usable hosts.'],
-      ['Which protocol automatically leases IP configuration to clients?', ['DHCP', 'DNS', 'SSH', 'LDAP'], 0, 'DHCP provides settings such as an address, mask, gateway, and DNS servers.'],
-      ['Which Wi-Fi security option is the strongest choice here for a modern personal network?', ['WEP', 'WPA (TKIP)', 'WPA2/WPA3 with AES', 'Open authentication'], 2, 'Use modern WPA2 or WPA3 with AES; WEP and TKIP are obsolete and open networks lack link encryption.'],
-      ['A technician needs encrypted command-line administration of a network device. Which protocol should be used?', ['Telnet', 'FTP', 'SSH', 'TFTP'], 2, 'SSH encrypts remote terminal sessions; Telnet sends data without encryption.'],
-      ['Which cable type is least susceptible to electromagnetic interference over long distances?', ['Unshielded copper', 'Multimode fiber', 'Single-mode fiber', 'Coaxial patch cable'], 2, 'Single-mode fiber carries light over long distances and is immune to electromagnetic interference.'],
-      ['Users report intermittent slowness. Which measurement helps establish normal network behavior for comparison?', ['Baseline', 'VLAN ID', 'Default route', 'MTU only'], 0, 'A performance baseline records normal behavior so changes and anomalies can be identified.'],
-      ['A host has an APIPA address beginning with 169.254. Which service should you investigate?', ['DHCP', 'NTP', 'SMTP', 'SNMP'], 0, 'An IPv4 link-local/APIPA address commonly indicates the host did not receive a DHCP lease.'],
-      ['Which command-line tool is best suited to test basic reachability and round-trip time?', ['ping', 'net use', 'format', 'nslookup'], 0, 'Ping uses ICMP echo messages to test reachability and report round-trip time when permitted.'],
-      ['After implementing a network fix, what should the technician do next?', ['Close the ticket immediately', 'Verify full functionality and document the result', 'Change unrelated settings', 'Skip the user confirmation'], 1, 'Troubleshooting concludes with verification, user confirmation where appropriate, and documentation.']
+      ['A workstation can reach devices on its LAN but not remote networks. Which setting should you check first?', ['Default gateway', 'DNS suffix', 'Screen resolution', 'Loopback address'], 0, 'The default gateway forwards traffic to other IP networks.', '5-5'],
+      ['Which device forwards traffic between IP subnets?', ['Hub', 'Layer 2 switch', 'Router', 'Repeater'], 2, 'Routers make forwarding decisions using Layer 3 addresses and routing information.', '1-3'],
+      ['A user enters a hostname and receives the wrong IP address. Which service is the most likely cause?', ['DHCP', 'DNS', 'NTP', 'SNMP'], 1, 'DNS resolves hostnames to records such as IPv4 A and IPv6 AAAA addresses.', '5-6'],
+      ['How many usable host addresses are in a typical IPv4 /27 subnet?', ['14', '30', '32', '62'], 1, 'A /27 leaves 5 host bits: 2^5 addresses, minus network and broadcast, gives 30 usable hosts.', '1-4'],
+      ['Which protocol automatically leases IP configuration to clients?', ['DHCP', 'DNS', 'SSH', 'LDAP'], 0, 'DHCP provides settings such as an address, mask, gateway, and DNS servers.', '3-5'],
+      ['Which Wi-Fi security option is the strongest choice here for a modern personal network?', ['WEP', 'WPA (TKIP)', 'WPA2/WPA3 with AES', 'Open authentication'], 2, 'Use modern WPA2 or WPA3 with AES; WEP and TKIP are obsolete and open networks lack link encryption.', '2-6'],
+      ['A technician needs encrypted command-line administration of a network device. Which protocol should be used?', ['Telnet', 'FTP', 'SSH', 'TFTP'], 2, 'SSH encrypts remote terminal sessions; Telnet sends data without encryption.', '1-6'],
+      ['Which cable type is least susceptible to electromagnetic interference over long distances?', ['Unshielded copper', 'Multimode fiber', 'Single-mode fiber', 'Coaxial patch cable'], 2, 'Single-mode fiber carries light over long distances and is immune to electromagnetic interference.', '1-7'],
+      ['Users report intermittent slowness. Which measurement helps establish normal network behavior for comparison?', ['Baseline', 'VLAN ID', 'Default route', 'MTU only'], 0, 'A performance baseline records normal behavior so changes and anomalies can be identified.', '3-2'],
+      ['A host has an APIPA address beginning with 169.254. Which service should you investigate?', ['DHCP', 'NTP', 'SMTP', 'SNMP'], 0, 'An IPv4 link-local/APIPA address commonly indicates the host did not receive a DHCP lease.', '1-4'],
+      ['Which command-line tool is best suited to test basic reachability and round-trip time?', ['ping', 'net use', 'format', 'nslookup'], 0, 'Ping uses ICMP echo messages to test reachability and report round-trip time when permitted.', '5-2'],
+      ['After implementing a network fix, what should the technician do next?', ['Close the ticket immediately', 'Verify full functionality and document the result', 'Change unrelated settings', 'Skip the user confirmation'], 1, 'Troubleshooting concludes with verification, user confirmation where appropriate, and documentation.', '5-1'],
+      ['A router has a default route and a more specific matching route. Which one is used?', ['The default route always wins', 'The route with the longest matching prefix', 'The route with the oldest timestamp', 'The route with the highest interface number'], 1, 'Routers use longest-prefix match before comparing route preference among routes for the same prefix.', '2-1'],
+      ['Two switches need to carry traffic for several VLANs over one link. Which port configuration is appropriate?', ['Access port in one VLAN', '802.1Q trunk', 'SPAN destination', 'Disabled port'], 1, 'An 802.1Q trunk carries tagged traffic for multiple allowed VLANs between network devices.', '2-3'],
+      ['A recovery plan targets service restoration within 45 minutes and permits at most 10 minutes of data loss. What is the RPO?', ['45 minutes', '10 minutes', '55 minutes', 'One hour'], 1, 'RPO is the acceptable data-loss interval; the 45-minute restoration target is the RTO.', '3-4'],
+      ['A user passes authentication but is denied access to a file server. Which AAA function defines what the user may access?', ['Accounting', 'Authorization', 'Address resolution', 'Association'], 1, 'Authorization maps an authenticated identity to permitted resources and actions.', '4-4'],
+      ['Employees see a familiar Wi-Fi name, but the access point is not in the approved inventory. Which threat should be investigated?', ['Evil-twin access point', 'VLAN pruning', 'Route aggregation', 'Link aggregation'], 0, 'An evil-twin AP imitates a trusted network name to attract clients; verify identity and report it.', '4-2'],
+      ['A planned firmware upgrade fails and disrupts a switch. Which change-management preparation most directly supports recovery?', ['A documented rollback plan and known-good configuration backup', 'A larger guest VLAN', 'A new DNS suffix', 'Disabling all system logs'], 0, 'A rollback plan and verified backup allow a controlled return to the last known-good state.', '3-3'],
+      ['Nearby access points share overlapping channels and users experience poor wireless throughput. What should the technician do?', ['Run a site survey and improve channel reuse', 'Increase every AP to maximum power', 'Disable encryption', 'Replace the default gateway'], 0, 'A survey helps identify co-channel interference and informs channel, width, and power planning.', '2-5'],
+      ['A packet capture is needed to diagnose an approved company network issue. What is the best practice?', ['Capture only with authorization and protect the data', 'Capture every user indefinitely', 'Publish the capture for convenience', 'Disable endpoint security first'], 0, 'Packet captures can contain sensitive data; get authorization, minimize scope, and protect retention and access.', '5-2'],
+      ['A VLAN was created for a sensitive server, but users from every subnet can still connect. What control is missing?', ['Layer 3 firewall or access-control policy', 'A different SSID name', 'An additional patch panel', 'A larger DHCP lease time'], 0, 'VLANs separate Layer 2 broadcast domains; routed traffic still needs policy enforcement.', '4-5']
     ];
   }
 
@@ -2353,7 +2456,7 @@
         return '<label class="client-desk-checkline' + (correct ? ' is-correct' : '') + (incorrect ? ' is-incorrect' : '') + '"><input type="radio" name="practice-' + index + '" value="' + optionIndex + '" ' + (answer === optionIndex ? 'checked' : '') + (studentCourseState.quizSubmitted ? ' disabled' : '') + '> ' + escapeHtml(option) + '</label>';
       }).join('');
       var explanation = studentCourseState.quizSubmitted
-        ? '<p class="client-desk-footnote">' + escapeHtml(question[3]) + '</p>'
+        ? '<p class="client-desk-footnote">' + escapeHtml(question[3]) + '</p><a href="#portal-course" data-portal-page="course" data-open-course-chapter="' + escapeHtml(question[4]) + '">Review chapter ' + escapeHtml(question[4].replace('-', '.')) + '</a>'
         : '';
       return '<article class="client-desk-card"><h3>' + (index + 1) + '. ' + escapeHtml(question[0]) + '</h3>' + options + explanation + '</article>';
     }).join('');
@@ -2361,7 +2464,7 @@
     if (studentCourseState.quizSubmitted) {
       questions.forEach(function (question, index) { if (studentCourseState.quizAnswers[index] === question[2]) score++; });
     }
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Practice tools</p><h2>Knowledge Check</h2><p class="client-desk-footnote">Answer 12 scenario questions across networking, implementation, operations, security, and troubleshooting. Review each explanation after submitting.</p></div></div>' +
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Practice tools · ' + questions.length + ' original questions</p><h2>Knowledge Check</h2><p class="client-desk-footnote">Answer scenario questions across all five exam domains. After submitting, review each explanation and jump straight to its related chapter.</p></div></div>' +
       '<form data-action="practice-quiz" class="client-desk-study-layout">' + questionMarkup + '<button class="btn" type="submit" ' + (studentCourseState.quizSubmitted ? 'disabled' : '') + '>Submit answers</button><p class="client-desk-form-status" data-portal-status aria-live="polite">' + (studentCourseState.quizSubmitted ? 'Score: ' + score + ' / ' + questions.length : '') + '</p></form>' +
       '<section class="client-desk-card"><h3>Subnetting Visualizer</h3><p class="client-desk-footnote">Enter an IPv4 address and prefix. The highlighted bits show which bits identify the network and which remain for hosts.</p><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="ipv4Address">IPv4 address</label><input id="ipv4Address" name="ipv4Address" type="text" placeholder="192.168.10.45"></div><div class="field"><label class="client-desk-label" for="cidrPrefix">Prefix length</label><input id="cidrPrefix" name="cidrPrefix" type="number" min="1" max="32" value="24"></div></div><button class="btn ghost" type="button" data-action="calculate-subnet">Visualize subnet</button><div data-subnet-result class="client-desk-subnet-result" aria-live="polite"></div></section>';
   }
@@ -2413,17 +2516,26 @@
       ['80', 'HTTP', 'TCP', 'Web traffic without transport encryption'],
       ['110', 'POP3', 'TCP', 'Mail retrieval'],
       ['123', 'NTP', 'UDP', 'Clock synchronization'],
+      ['137/138', 'NetBIOS name/datagram', 'UDP', 'Legacy name service and datagram support'],
+      ['139', 'NetBIOS session service', 'TCP', 'Legacy session service, often associated with SMB'],
       ['143', 'IMAP', 'TCP', 'Mail access and synchronization'],
       ['161/162', 'SNMP', 'UDP', 'Queries / traps and notifications'],
       ['179', 'BGP', 'TCP', 'Routing between autonomous systems'],
       ['389', 'LDAP', 'TCP/UDP', 'Directory access'],
       ['443', 'HTTPS', 'TCP', 'Encrypted web traffic'],
       ['445', 'SMB', 'TCP', 'Windows file and printer sharing'],
+      ['500', 'IKE / ISAKMP', 'UDP', 'IPsec security association negotiation'],
       ['514', 'Syslog', 'UDP (common)', 'Log message delivery; implementations may support TCP/TLS'],
       ['587', 'SMTP submission', 'TCP', 'Client mail submission'],
       ['636', 'LDAPS', 'TCP', 'LDAP over TLS'],
+      ['1433', 'Microsoft SQL Server', 'TCP', 'Common database listener port'],
+      ['1521', 'Oracle Database', 'TCP', 'Common database listener port'],
+      ['1723', 'PPTP', 'TCP', 'Legacy VPN control; avoid where modern alternatives are available'],
+      ['3306', 'MySQL', 'TCP', 'Common database listener port'],
+      ['4500', 'IPsec NAT-T', 'UDP', 'IPsec traffic through NAT'],
       ['993/995', 'IMAPS / POP3S', 'TCP', 'Encrypted mail access / retrieval'],
       ['1812/1813', 'RADIUS', 'UDP', 'Authentication / accounting'],
+      ['5060/5061', 'SIP', 'TCP/UDP', 'Session setup; 5061 commonly uses TLS'],
       ['3389', 'RDP', 'TCP/UDP', 'Remote Desktop']
     ];
     var wireless = [
@@ -2453,28 +2565,40 @@
       ['netstat / ss', 'Inspect connections, listening ports, and socket state'],
       ['Wireshark / tcpdump', 'Capture packets for protocol-level analysis; capture only with authorization']
     ];
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Quick reference</p><h2>Study Resources</h2><p class="client-desk-footnote">Practical notes for ports, protocols, troubleshooting, and subnetting.</p></div></div>' +
-      '<section class="client-desk-card"><h3>Exam blueprint</h3><p class="client-desk-footnote">Use these domain weights to balance revision; always compare with the current official exam objectives.</p>' + renderStudyTable(['Domain', 'Approx. weight', 'What to review'], examDomains) + '</section>' +
-      '<section class="client-desk-card"><h3>Ports and protocols</h3><p class="client-desk-footnote">Memorize the service, transport, and why a technician would encounter each port.</p>' + renderStudyTable(['Port', 'Service', 'Transport', 'Purpose / exam note'], ports) + '</section>' +
-      '<section class="client-desk-card"><h3>Wireless standards</h3>' + renderStudyTable(['Standard', 'Band', 'Performance', 'Key idea'], wireless) + '</section>' +
-      '<section class="client-desk-card"><h3>Cabling and media</h3>' + renderStudyTable(['Media', 'Connector / type', 'Practical use'], media) + '</section>' +
-      '<section class="client-desk-card"><h3>Field tools</h3><p class="client-desk-footnote">Choose the least disruptive tool that can confirm or isolate the fault.</p>' + renderStudyTable(['Tool', 'Use'], tools) + '</section>' +
-      '<section class="client-desk-card"><h3>Troubleshooting workflow</h3><ol><li><strong>Identify</strong> the problem: gather symptoms, affected users, and recent changes.</li><li><strong>Establish a theory</strong> of probable cause, starting with the simplest likely cause.</li><li><strong>Test the theory</strong>; if it is wrong, make a new theory or escalate.</li><li><strong>Plan</strong> the fix, assess impact, and obtain approval when needed.</li><li><strong>Implement</strong> the solution or escalate with evidence.</li><li><strong>Verify</strong> full functionality and apply preventive measures where appropriate.</li><li><strong>Document</strong> findings, actions, outcomes, and lessons learned.</li></ol></section>' +
-      '<section class="client-desk-card"><h3>Core concepts</h3><div class="client-desk-service-grid">' + flashcards.map(function (card) {
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Quick reference</p><h2>Study Resources</h2><p class="client-desk-footnote">Search the reference tables, field tools, troubleshooting process, and core concepts.</p></div></div>' +
+      '<section class="client-desk-resource-search"><div class="field"><label class="client-desk-label" for="studyResourceSearch">Search study resources</label><input id="studyResourceSearch" type="search" data-study-search placeholder="Try port 443, WPA3, fiber, ping, or DNS"></div><p class="client-desk-form-status" data-resource-count aria-live="polite">7 of 7 reference sections</p></section><p class="client-desk-empty" data-resource-empty hidden>No resource sections match. Try another term.</p>' +
+      '<section class="client-desk-card" data-study-section><h3>Exam blueprint</h3><p class="client-desk-footnote">Use these domain weights to balance revision; always compare with the current official exam objectives.</p>' + renderStudyTable(['Domain', 'Approx. weight', 'What to review'], examDomains) + '</section>' +
+      '<section class="client-desk-card" data-study-section><h3>Ports and protocols</h3><p class="client-desk-footnote">Memorize the service, transport, and why a technician would encounter each port.</p>' + renderStudyTable(['Port', 'Service', 'Transport', 'Purpose / exam note'], ports) + '</section>' +
+      '<section class="client-desk-card" data-study-section><h3>Wireless standards</h3>' + renderStudyTable(['Standard', 'Band', 'Performance', 'Key idea'], wireless) + '</section>' +
+      '<section class="client-desk-card" data-study-section><h3>Cabling and media</h3>' + renderStudyTable(['Media', 'Connector / type', 'Practical use'], media) + '</section>' +
+      '<section class="client-desk-card" data-study-section><h3>Field tools</h3><p class="client-desk-footnote">Choose the least disruptive tool that can confirm or isolate the fault.</p>' + renderStudyTable(['Tool', 'Use'], tools) + '</section>' +
+      '<section class="client-desk-card" data-study-section><h3>Troubleshooting workflow</h3><ol><li><strong>Identify</strong> the problem: gather symptoms, affected users, and recent changes.</li><li><strong>Establish a theory</strong> of probable cause, starting with the simplest likely cause.</li><li><strong>Test the theory</strong>; if it is wrong, make a new theory or escalate.</li><li><strong>Plan</strong> the fix, assess impact, and obtain approval when needed.</li><li><strong>Implement</strong> the solution or escalate with evidence.</li><li><strong>Verify</strong> full functionality and apply preventive measures where appropriate.</li><li><strong>Document</strong> findings, actions, outcomes, and lessons learned.</li></ol></section>' +
+      '<section class="client-desk-card" data-study-section><h3>Core concepts</h3><div class="client-desk-service-grid">' + flashcards.map(function (card) {
         return '<details class="client-desk-card"><summary><strong>' + escapeHtml(card[0]) + '</strong></summary><p>' + escapeHtml(card[1]) + '</p></details>';
       }).join('') + '</div></section>' +
-      '<p class="client-desk-footnote">Study aid only; this portal is not affiliated with or endorsed by CompTIA. Confirm objectives and exam details with the official source.</p>';
+      '<p class="client-desk-footnote">Study aid only; this portal is not affiliated with or endorsed by CompTIA. Confirm the current objectives and exam details on <a href="https://www.comptia.org/en-us/certifications/network/" target="_blank" rel="noopener noreferrer">CompTIA’s official Network+ page</a>.</p>';
   }
 
   function renderStudentProgress() {
-    var completed = studentCompletedModules();
-    var modules = networkModules();
-    var percent = Math.round(completed.length / modules.length * 100);
-    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Readiness dashboard</p><h2>Study Progress</h2><p class="client-desk-footnote">Track completed modules and identify areas to review.</p></div></div>' +
-      '<section class="client-desk-card"><h3>' + percent + '% course complete</h3><div class="client-desk-progress-track" aria-label="' + percent + ' percent complete"><span style="width:' + percent + '%"></span></div></section>' +
-      '<section class="client-desk-card"><h3>Domain checklist</h3>' + modules.map(function (module, index) {
-        return '<label class="client-desk-checkline"><input type="checkbox" data-action="toggle-module" data-module-index="' + index + '" ' + (completed.indexOf(index) !== -1 ? 'checked' : '') + '> ' + escapeHtml(module[0]) + '</label>';
-      }).join('') + '</section>';
+    var completed = studentCompletedChapters();
+    var chapters = networkCurriculum();
+    var domains = networkDomains();
+    var percent = Math.round(completed.length / chapters.length * 100);
+    var domainRows = domains.map(function (domain) {
+      var domainChapters = chapters.filter(function (chapter) { return chapter[1] === domain[0]; });
+      var done = domainChapters.filter(function (chapter) { return completed.indexOf(chapter[0]) !== -1; }).length;
+      var domainPercent = domainChapters.length ? Math.round(done / domainChapters.length * 100) : 0;
+      return [domain[1], domain[2], done + ' / ' + domainChapters.length, domainPercent + '%'];
+    });
+    var nextChapter = chapters.find(function (chapter) { return completed.indexOf(chapter[0]) === -1; });
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Readiness dashboard</p><h2>Study Progress</h2><p class="client-desk-footnote">Track chapter completion by exam domain and jump back to any area for review.</p></div></div>' +
+      '<section class="client-desk-card"><h3>' + percent + '% course complete · ' + completed.length + ' of ' + chapters.length + ' chapters</h3><div class="client-desk-progress-track" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-label="Course completion"><span style="width:' + percent + '%"></span></div><p class="client-desk-footnote">Chapter completion is stored in this browser for your signed-in student profile.</p></section>' +
+      '<section class="client-desk-card"><h3>Progress by exam domain</h3>' + renderStudyTable(['Domain', 'Exam weight', 'Chapters complete', 'Progress'], domainRows) + '<div class="client-desk-progress-domain-links">' + domains.map(function (domain) {
+        return '<a class="btn ghost" href="#portal-course" data-portal-page="course" data-open-course-domain="' + escapeHtml(domain[0]) + '">Review ' + escapeHtml(domain[1]) + '</a>';
+      }).join('') + '</div></section>' +
+      '<section class="client-desk-card"><h3>Next incomplete chapter</h3>' + (nextChapter
+        ? '<p><strong>' + escapeHtml(nextChapter[0].replace('-', '.') + ' · ' + nextChapter[2]) + '</strong></p><a class="btn" href="#portal-course" data-portal-page="course" data-open-course-chapter="' + escapeHtml(nextChapter[0]) + '">Continue studying</a>'
+        : '<p>You have marked every chapter complete. Revisit any chapter or use practice questions to maintain readiness.</p>') + '</section>';
   }
 
   function renderDashboard() {
@@ -2567,6 +2691,7 @@
     else if (currentPortalPage === 'profile' && !student) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.display_name || activeProfile.email) + ' / ' + escapeHtml(activeProfile.email) + '</p></div></div>' + renderDashboardCustomization() + roleGuidance + clientTools;
     var content = '<div id="clientDeskHome" class="client-desk-workspace"><div class="client-desk-main">' + pageContent + '</div></div>';
     renderShell(content, activeProfile);
+    if (student && currentPortalPage === 'course') applyStudentCourseFilters();
     applyDashboardPreferences();
     openProjectIds.forEach(function (projectId) {
       var details = Array.prototype.find.call(portalRoot.querySelectorAll('details[data-project-details]'), function (element) {
@@ -2969,7 +3094,33 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (['explorer-protocol', 'explorer-category', 'explorer-layer', 'explorer-step', 'explorer-event', 'explorer-mode', 'explorer-prev', 'explorer-next', 'explorer-play', 'explorer-reset'].indexOf(action) !== -1) {
+      if (action === 'course-domain') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var selectedDomain = target.dataset.courseDomain;
+        if (selectedDomain !== 'all' && !networkDomains().some(function (domain) { return domain[0] === selectedDomain; })) {
+          throw new Error('This exam domain is unavailable.');
+        }
+        studentCourseState.courseDomain = selectedDomain;
+        portalRoot.querySelectorAll('[data-action="course-domain"]').forEach(function (button) {
+          var selected = button.dataset.courseDomain === selectedDomain;
+          button.classList.toggle('is-active', selected);
+          button.setAttribute('aria-pressed', String(selected));
+        });
+        applyStudentCourseFilters();
+      } else if (action === 'toggle-chapter') {
+        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
+        var chapterId = target.dataset.chapterId;
+        if (!networkCurriculum().some(function (chapter) { return chapter[0] === chapterId; })) {
+          throw new Error('This study chapter is unavailable.');
+        }
+        studentCourseState.selectedCourseChapter = chapterId;
+        var completedChapters = studentCompletedChapters();
+        var completedIndex = completedChapters.indexOf(chapterId);
+        if (completedIndex === -1) completedChapters.push(chapterId);
+        else completedChapters.splice(completedIndex, 1);
+        saveStudentCompletedChapters(completedChapters);
+        renderDashboard();
+      } else if (['explorer-protocol', 'explorer-category', 'explorer-layer', 'explorer-step', 'explorer-event', 'explorer-mode', 'explorer-prev', 'explorer-next', 'explorer-play', 'explorer-reset'].indexOf(action) !== -1) {
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
         var explorerLesson = explorerLessonById(studentCourseState.explorerProtocol);
         if (action === 'explorer-protocol') {
@@ -3033,15 +3184,6 @@
           button.className = 'btn ' + (button.dataset.accountType === accountType ? '' : 'ghost');
           button.setAttribute('aria-pressed', button.dataset.accountType === accountType ? 'true' : 'false');
         });
-      } else if (action === 'toggle-module') {
-        if (activeProfile.role !== 'student') throw new Error('Student access is required.');
-        var moduleIndex = Number(target.dataset.moduleIndex);
-        var completed = studentCompletedModules();
-        var existing = completed.indexOf(moduleIndex);
-        if (existing === -1) completed.push(moduleIndex);
-        else completed.splice(existing, 1);
-        saveStudentCompletedModules(completed);
-        renderDashboard();
       } else if (action === 'practice-quiz') {
         studentCourseState.quizSubmitted = false;
       } else if (action === 'calculate-subnet') {
@@ -3500,6 +3642,19 @@
     }
     currentPortalPage = link.dataset.portalPage;
     currentPortalSection = portalPageTitle(currentPortalPage);
+    if (activeProfile.role === 'student' && currentPortalPage === 'course') {
+      var requestedChapter = link.dataset.openCourseChapter || '';
+      var requestedDomain = link.dataset.openCourseDomain || '';
+      if (requestedChapter && networkCurriculum().some(function (chapter) { return chapter[0] === requestedChapter; })) {
+        studentCourseState.selectedCourseChapter = requestedChapter;
+        studentCourseState.courseQuery = '';
+        studentCourseState.courseDomain = requestedChapter.split('-')[0];
+      } else if (requestedDomain === 'all' || networkDomains().some(function (domain) { return domain[0] === requestedDomain; })) {
+        studentCourseState.selectedCourseChapter = '';
+        studentCourseState.courseQuery = '';
+        studentCourseState.courseDomain = requestedDomain || 'all';
+      }
+    }
     if (link.dataset.projectStatus) {
       projectPipelineState = {
         query: '',
@@ -3545,6 +3700,10 @@
     pageUrl.searchParams.set('portalPage', currentPortalPage);
     window.history.pushState(nextState, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
     renderDashboard();
+    if (activeProfile.role === 'student' && currentPortalPage === 'course' && studentCourseState.selectedCourseChapter) {
+      var courseTarget = portalRoot.querySelector('[data-course-chapter="' + studentCourseState.selectedCourseChapter + '"]');
+      if (courseTarget) courseTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     portalRoot.querySelectorAll('.client-desk-mobile-more[open]').forEach(function (menu) { menu.open = false; });
   }
 
@@ -3604,6 +3763,19 @@
   }
 
   function handlePortalSearch(event) {
+    var courseSearch = event.target.closest('[data-course-search]');
+    if (courseSearch) {
+      if (!activeProfile || activeProfile.role !== 'student') return;
+      studentCourseState.courseQuery = courseSearch.value;
+      applyStudentCourseFilters();
+      return;
+    }
+    var resourceSearch = event.target.closest('[data-study-search]');
+    if (resourceSearch) {
+      if (!activeProfile || activeProfile.role !== 'student') return;
+      applyStudyResourceSearch(resourceSearch.value);
+      return;
+    }
     var explorerSearch = event.target.closest('[data-explorer-search]');
     if (explorerSearch) {
       if (!activeProfile || activeProfile.role !== 'student') return;
