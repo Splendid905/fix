@@ -2055,31 +2055,39 @@
   function renderStudentExplainerVisual(explainer, sceneIndex) {
     if (explainer.key === 'dhcp') {
       var dhcpNodes = ['Discover', 'Offer', 'Request', 'Acknowledge'];
-      return '<div class="client-desk-explainer-flow" aria-label="DHCP DORA exchange">' + dhcpNodes.map(function (node, index) {
+      var dhcpDuration = Math.round(11200 / studentCourseState.explainerSpeed);
+      var dhcpDelay = Math.round((!studentCourseState.explainerPlaying && sceneIndex === 3 ? 11200 : sceneIndex * 2800) / studentCourseState.explainerSpeed);
+      var dhcpPosition = !studentCourseState.explainerPlaying && sceneIndex === 3 ? 7 : sceneIndex % 2 === 0 ? 7 : 88;
+      return '<div class="client-desk-explainer-flow client-desk-dhcp-flow" aria-label="DHCP DORA exchange">' + dhcpNodes.map(function (node, index) {
         var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
-        return '<div class="client-desk-explainer-node' + state + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></div>';
-      }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
+        return '<button type="button" class="client-desk-explainer-node' + state + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-pressed="' + (index === sceneIndex) + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></button>';
+      }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') +
+        '<span class="client-desk-explainer-token is-dhcp-token" style="--token-duration:' + dhcpDuration + 'ms;--token-delay:-' + dhcpDelay + 'ms;--token-play-state:' + (studentCourseState.explainerPlaying ? 'running' : 'paused') + ';--token-position:' + dhcpPosition + '%" aria-hidden="true">DHCP</span></div>';
     }
     if (explainer.key === 'subnet') {
       var prefix = sceneIndex === 0 ? 16 : 24;
+      var bitString = '11000000101010000000101000101101';
       var bits = Array.from({ length: 32 }, function (_, index) {
-        return '<span class="' + (index < prefix ? 'is-network-bit' : 'is-host-bit') + '">' + (sceneIndex === 3 && index >= prefix ? (index % 2) : (index % 10).toString()) + '</span>';
+        return '<span class="' + (index < prefix ? 'is-network-bit' : 'is-host-bit') + '">' + bitString[index] + '</span>';
       }).join('');
-      return '<div class="client-desk-explainer-subnet"><div class="client-desk-subnet-bits" role="img" aria-label="IPv4 bit split">' + bits + '</div><p><span class="client-desk-network-legend">Network ' + prefix + ' bits</span> <span class="client-desk-host-legend">Host ' + (32 - prefix) + ' bits</span></p></div>';
+      return '<div class="client-desk-explainer-subnet"><p class="client-desk-kicker">Example address · 192.168.10.45</p><div class="client-desk-subnet-bits" role="img" aria-label="Binary bits for 192.168.10.45; first ' + prefix + ' bits are network bits">' + bits + '</div><p><span class="client-desk-network-legend">Network ' + prefix + ' bits</span> <span class="client-desk-host-legend">Host ' + (32 - prefix) + ' bits</span></p><p class="client-desk-footnote">The prefix sets the boundary; the address bits stay the same.</p></div>';
     }
     if (explainer.key === 'troubleshoot') {
-      var troubleNodes = ['Identify', 'Theory', 'Test', 'Verify', 'Document'];
-      var troubleIndex = Math.min(sceneIndex + (sceneIndex === 3 ? 1 : 0), troubleNodes.length - 1);
+      var troubleNodes = ['Identify', 'Theory', 'Test', 'Verify & document'];
       return '<div class="client-desk-explainer-flow client-desk-troubleshoot-flow" aria-label="Troubleshooting workflow">' + troubleNodes.map(function (node, index) {
-        var state = index < troubleIndex ? ' is-complete' : index === troubleIndex ? ' is-active' : '';
-        return '<div class="client-desk-explainer-node' + state + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></div>';
+        var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
+        return '<button type="button" class="client-desk-explainer-node' + state + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-pressed="' + (index === sceneIndex) + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></button>';
       }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
     }
     var packetNodes = ['Laptop', 'Switch', 'Router', 'Server'];
+    var packetDuration = Math.round(8400 / studentCourseState.explainerSpeed);
+    var packetDelay = Math.round((!studentCourseState.explainerPlaying && sceneIndex === 3 ? 8400 : sceneIndex * 2800) / studentCourseState.explainerSpeed);
+    var packetPosition = 7 + sceneIndex * 27;
     return '<div class="client-desk-explainer-flow client-desk-packet-flow" aria-label="Packet path">' + packetNodes.map(function (node, index) {
       var state = index < sceneIndex ? ' is-complete' : index === sceneIndex ? ' is-active' : '';
-      return '<div class="client-desk-explainer-node' + state + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></div>';
-    }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') + '</div>';
+      return '<button type="button" class="client-desk-explainer-node' + state + '" data-action="explainer-scene" data-explainer-scene="' + index + '" aria-pressed="' + (index === sceneIndex) + '"><span>' + (index + 1) + '</span><strong>' + escapeHtml(node) + '</strong></button>';
+    }).join('<div class="client-desk-explainer-arrow" aria-hidden="true">→</div>') +
+      '<span class="client-desk-explainer-token" style="--token-duration:' + packetDuration + 'ms;--token-delay:-' + packetDelay + 'ms;--token-play-state:' + (studentCourseState.explainerPlaying ? 'running' : 'paused') + ';--token-position:' + packetPosition + '%" aria-hidden="true">IP packet</span></div>';
   }
 
   function renderStudentExplainer() {

@@ -1277,15 +1277,21 @@
 .client-desk-explainer { display: grid; gap: 1rem; overflow: hidden; }
 .client-desk-explainer .client-desk-page-heading { margin: 0; }
 .client-desk-explainer-stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(15rem, .75fr); gap: 1rem; align-items: stretch; }
-.client-desk-explainer-flow { display: flex; align-items: center; min-height: 13rem; padding: 1.25rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: radial-gradient(circle at 50% 20%, rgba(29, 155, 240, .12), transparent 55%), var(--desk-bg); }
+.client-desk-explainer-flow { position: relative; display: flex; align-items: center; min-height: 13rem; padding: 1.25rem 1rem 2.5rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: radial-gradient(circle at 50% 20%, rgba(29, 155, 240, .12), transparent 55%), var(--desk-bg); }
 .client-desk-explainer-flow .client-desk-explainer-node + .client-desk-explainer-arrow { display: block; }
-.client-desk-explainer-node { position: relative; display: grid; flex: 1 1 0; place-items: center; gap: .55rem; min-width: 0; min-height: 6.5rem; padding: .65rem .45rem; border: 1px solid var(--desk-border); border-radius: 1.1rem; background: var(--desk-card); color: var(--desk-muted); text-align: center; transition: transform .35s ease, border-color .35s ease, background .35s ease; }
+.client-desk-explainer-node { position: relative; display: grid; flex: 1 1 0; place-items: center; gap: .55rem; min-width: 0; min-height: 6.5rem; padding: .65rem .45rem; border: 1px solid var(--desk-border); border-radius: 1.1rem; background: var(--desk-card); color: var(--desk-muted); font: inherit; text-align: center; cursor: pointer; transition: transform .35s ease, border-color .35s ease, background .35s ease; }
+.client-desk-explainer-node:focus-visible { z-index: 1; outline: 2px solid var(--desk-accent); outline-offset: 3px; }
 .client-desk-explainer-node span { display: grid; place-items: center; width: 2.15rem; height: 2.15rem; border: 1px solid currentColor; border-radius: 50%; font: 700 .78rem var(--mono); }
 .client-desk-explainer-node strong { font-size: .78rem; }
 .client-desk-explainer-node.is-complete { border-color: color-mix(in srgb, var(--desk-success) 70%, var(--desk-border)); color: var(--desk-success); }
 .client-desk-explainer-node.is-active { border-color: var(--desk-accent); background: color-mix(in srgb, var(--desk-accent) 10%, var(--desk-card)); color: var(--desk-text); transform: translateY(-.35rem) scale(1.04); box-shadow: 0 .75rem 2.25rem rgba(29, 155, 240, .14); }
 .client-desk-explainer-node.is-active span { border-color: var(--desk-accent); background: var(--desk-accent); color: #07111a; animation: client-desk-explainer-pulse 1.6s ease-in-out infinite; }
 .client-desk-explainer-arrow { align-self: center; color: var(--desk-accent); font-size: 1.15rem; text-align: center; animation: client-desk-explainer-arrow 1.3s ease-in-out infinite; }
+.client-desk-explainer-token { position: absolute; z-index: 2; top: calc(100% - 2rem); left: 7%; padding: .32rem .6rem; border: 1px solid var(--desk-accent); border-radius: 999px; background: var(--desk-accent); color: #07111a; font: 700 .68rem var(--mono); white-space: nowrap; box-shadow: 0 .25rem .8rem rgba(29, 155, 240, .3); animation: client-desk-token-travel var(--token-duration) linear var(--token-delay) both; animation-play-state: var(--token-play-state); }
+.client-desk-explainer-token.is-dhcp-token { animation-name: client-desk-dhcp-travel; }
+.client-desk-dhcp-flow::before, .client-desk-dhcp-flow::after { position: absolute; top: .4rem; color: var(--desk-muted); font-size: .68rem; }
+.client-desk-dhcp-flow::before { left: 1rem; content: "DHCP client"; }
+.client-desk-dhcp-flow::after { right: 1rem; content: "DHCP server"; }
 .client-desk-explainer-caption { display: flex; flex-direction: column; justify-content: center; min-height: 13rem; padding: 1.1rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: color-mix(in srgb, var(--desk-card) 88%, var(--desk-accent) 12%); }
 .client-desk-explainer-caption h4 { margin: .15rem 0 .5rem; font-size: 1.12rem; }
 .client-desk-explainer-caption p { margin: .25rem 0; }
@@ -1313,6 +1319,15 @@
 @keyframes client-desk-explainer-arrow {
   50% { transform: translateX(.18rem); opacity: .55; }
 }
+@keyframes client-desk-token-travel {
+  from { left: 7%; }
+  to { left: 88%; }
+}
+@keyframes client-desk-dhcp-travel {
+  0%, 50%, 100% { left: 7%; }
+  12.5%, 37.5%, 62.5%, 87.5% { left: 47%; }
+  25%, 75% { left: 88%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .client-desk-explainer-node,
@@ -1322,6 +1337,7 @@
     animation: none;
     transition: none;
   }
+  .client-desk-explainer-token { left: var(--token-position); animation: none; }
 }
 
 @media (max-width: 640px) {
@@ -1334,6 +1350,7 @@
   .client-desk-explainer-node { min-height: 5.5rem; padding: .45rem .25rem; }
   .client-desk-explainer-node strong { font-size: .68rem; }
   .client-desk-explainer-arrow { width: .65rem; font-size: .82rem; }
+  .client-desk-explainer-token { top: calc(100% - 1.9rem); }
   .client-desk-explainer-caption { min-height: 0; }
   .client-desk-speed-control { width: 100%; margin: .25rem 0 0; }
 }
