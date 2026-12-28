@@ -2302,6 +2302,22 @@
     return positions[node] || positions.client;
   }
 
+  function explorerDeviceIcon(kind) {
+    if (kind === 'PC') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="12" rx="1.5"></rect><path d="M8.5 20h7M12 16.5V20"></path></svg>';
+    }
+    if (kind === 'GW' || kind === 'NAT') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V5m12 6V5"></path><rect x="3.5" y="11" width="17" height="8" rx="2"></rect><circle cx="8" cy="15" r=".7"></circle><circle cx="12" cy="15" r=".7"></circle><path d="M16 15h1"></path></svg>';
+    }
+    if (kind === 'VPN') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7 3v5c0 4.5-2.8 8-7 10-4.2-2-7-5.5-7-10V6l7-3Z"></path><path d="M9 12h6m-3-3v6"></path></svg>';
+    }
+    if (kind === 'NET') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 18.5h11a4 4 0 0 0 .4-8 6 6 0 0 0-11.3-1.2 4.6 4.6 0 0 0-.1 9.2Z"></path></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="1.5"></rect><path d="M8 8h8m-8 4h8m-8 4h4"></path><circle cx="16.5" cy="16" r=".6"></circle></svg>';
+  }
+
   function explorerRoutePath(links, route, from) {
     if (!route.length) return '';
     var currentNode = from;
@@ -2362,7 +2378,7 @@
     }).join('');
     var nodeMarkup = nodes.map(function (node) {
       var position = explorerNodePosition(node[0]);
-      return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
+      return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon" aria-hidden="true">' + explorerDeviceIcon(node[3]) + '</span><span class="client-desk-explorer-device-kind">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
     }).join('');
     var routePath = routeInfo ? routeInfo.path : '';
     var routeMarkup = routePath ? '<path class="client-desk-explorer-route-direction" d="' + routePath + '" marker-end="url(#explorer-route-arrow)"></path>' : '';
