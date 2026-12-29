@@ -15,6 +15,11 @@
   --desk-radius: var(--radius, 14px);
   --desk-panel: transparent;
   --desk-line: var(--line);
+  --desk-space-1: .625rem;
+  --desk-space-2: .875rem;
+  --desk-space-3: 1.125rem;
+  --desk-space-4: 1.75rem;
+  --desk-space-5: 2.5rem;
   display: block;
   min-width: 0;
   min-height: 0;
@@ -300,7 +305,7 @@
 .client-desk-app .client-desk-form input, .client-desk-app .client-desk-form select, .client-desk-app .client-desk-form textarea,
 .client-desk-app .client-desk-step-control select, .client-desk-app .client-desk-step-control input, .client-desk-app .client-desk-step-review textarea,
 .client-desk-app .client-desk-account-role select { border-color: var(--desk-border); border-radius: var(--desk-radius); background: var(--field); color: var(--desk-text); }
-.client-desk { min-height: 65vh; padding: clamp(2rem, 5vw, 4rem) 0; }
+.client-desk { position: relative; left: 50%; width: min(1440px, calc(100vw - var(--gutter) - var(--gutter))); min-height: 65vh; padding: clamp(2rem, 5vw, 4rem) 0; transform: translateX(-50%); }
 .client-desk-head { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--desk-line); }
 .client-desk-kicker { margin: 0 0 .45rem; color: var(--desk-accent-text); font: 600 .75rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .client-desk-head h2 { margin: 0; font-size: clamp(2rem, 3.5vw, 3.6rem); }
@@ -1066,6 +1071,8 @@
 .client-desk-portal-header { padding-block: 1rem 1.25rem; }
 .client-desk-portal-heading h1 { font-size: clamp(1.8rem, 3.5vw, 2.7rem); }
 .client-desk-security-indicator { border-radius: var(--desk-radius); }
+.client-desk-main-content > * + * { margin-top: clamp(1.25rem, 2vw, 1.75rem); }
+.client-desk-main-content .client-desk-card { padding: clamp(1.2rem, 1.5vw, 1.75rem); }
 .client-desk-workspace-nav {
   align-items: stretch;
   gap: .15rem;
@@ -1099,7 +1106,7 @@
   background: var(--desk-surface);
 }
 .client-desk-toolbar-search { flex: 1 1 16rem; }
-.client-desk-main-content { padding-block: .5rem 1.25rem; }
+.client-desk-main-content { padding-block: clamp(1rem, 2vw, 1.75rem) clamp(1.5rem, 3vw, 2.5rem); }
 .client-desk-dashboard-widget {
   border-radius: var(--desk-radius);
   background: color-mix(in srgb, var(--desk-surface) 84%, var(--desk-bg));
@@ -1318,12 +1325,12 @@
 .client-desk-explorer-map { position: relative; width: 100%; min-height: 21rem; height: clamp(21rem, 34vw, 29rem); overflow: hidden; border: 1px solid color-mix(in srgb, var(--desk-border) 70%, transparent); border-radius: var(--desk-radius); background: radial-gradient(ellipse at center, color-mix(in srgb, var(--desk-accent) 6%, var(--desk-bg)), var(--desk-bg)); }
 .client-desk-explorer-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .client-desk-explorer-link { fill: none; stroke: color-mix(in srgb, var(--desk-accent) 35%, var(--desk-border)); stroke-width: 2; stroke-dasharray: 6 8; vector-effect: non-scaling-stroke; }
-.client-desk-explorer-link.is-active { stroke: var(--desk-accent); stroke-width: 3; stroke-dasharray: 8 6; }
-.client-desk-explorer-route-direction { fill: none; stroke: var(--desk-accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 9; color: var(--desk-accent); marker-end: url(#explorer-route-arrow); animation: client-desk-route-flow .8s linear infinite; }
+.client-desk-explorer-route-direction { fill: none; stroke: var(--desk-accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 12 9; color: var(--desk-accent); marker-end: url(#explorer-route-arrow); animation: client-desk-route-flow 1.2s linear 1 forwards; }
 .client-desk-explorer-route-direction marker path { fill: currentColor; }
 .client-desk-explorer-packet-layer { z-index: 3; pointer-events: none; }
-.client-desk-explorer-packet-motion rect, .client-desk-explorer-packet-static rect { fill: var(--desk-success); stroke: color-mix(in srgb, var(--desk-success) 70%, var(--desk-text)); stroke-width: 1; }
-.client-desk-explorer-packet-motion text, .client-desk-explorer-packet-static text { fill: #07111a; font: 700 12px var(--mono); text-anchor: middle; }
+.client-desk-explorer-packet-dot { fill: var(--desk-success); stroke: color-mix(in srgb, var(--desk-success) 70%, var(--desk-text)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.client-desk-explorer-packet-bubble-bg, .client-desk-explorer-packet-bubble-tail { fill: color-mix(in srgb, var(--desk-surface) 94%, var(--desk-bg)); stroke: var(--desk-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.client-desk-explorer-packet-bubble-text { fill: var(--desk-text); font: 700 18px var(--mono); text-anchor: middle; }
 .client-desk-explorer-packet-static { display: none; }
 .client-desk-explorer-map-label, .client-desk-explorer-map-note { position: absolute; z-index: 1; color: var(--desk-muted); font-size: .58rem; letter-spacing: .08em; }
 .client-desk-explorer-map-label { top: .45rem; left: .45rem; max-width: 72%; padding: .2rem .35rem; border: 1px solid color-mix(in srgb, var(--desk-accent) 24%, var(--desk-border)); border-radius: var(--desk-radius); background: color-mix(in srgb, var(--desk-bg) 88%, transparent); color: var(--desk-accent-text); font-size: .54rem; letter-spacing: .035em; line-height: 1.4; }

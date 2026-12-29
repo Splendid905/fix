@@ -2304,21 +2304,18 @@
     var start = explorerNodePosition(currentNode);
     var path = 'M ' + start[0] * 10 + ' ' + start[1] * 5;
     var nodes = [currentNode];
-    var segments = [];
     for (var index = 0; index < route.length; index++) {
       var link = links.find(function (item) { return item.id === route[index]; });
       if (!link) return '';
       var nextNode = currentNode === link.from ? link.to : currentNode === link.to ? link.from : '';
       if (!nextNode) return '';
       var position = explorerNodePosition(nextNode);
-      var segment = 'M ' + start[0] * 10 + ' ' + start[1] * 5 + ' L ' + position[0] * 10 + ' ' + position[1] * 5;
       path += ' L ' + position[0] * 10 + ' ' + position[1] * 5;
-      segments.push(segment);
       nodes.push(nextNode);
       currentNode = nextNode;
       start = position;
     }
-    return { path: path, destination: currentNode, nodes: nodes, segments: segments };
+    return { path: path, destination: currentNode, nodes: nodes };
   }
 
   function renderExplorerNetworkMap(lesson, currentEvent) {
@@ -2364,16 +2361,16 @@
       var from = explorerNodePosition(link.from);
       var to = explorerNodePosition(link.to);
       var path = 'M ' + from[0] * 10 + ' ' + from[1] * 5 + ' L ' + to[0] * 10 + ' ' + to[1] * 5;
-      return '<path class="client-desk-explorer-link' + (route.indexOf(link.id) !== -1 ? ' is-active' : '') + '" data-route-link="' + link.id + '" d="' + path + '"></path>';
+      return '<path class="client-desk-explorer-link" data-route-link="' + link.id + '" d="' + path + '"></path>';
     }).join('');
     var nodeMarkup = nodes.map(function (node) {
       var position = explorerNodePosition(node[0]);
       return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + (visitedNodes.indexOf(node[0]) !== -1 ? ' is-visited' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon" aria-hidden="true">' + explorerDeviceIcon(node[3]) + '</span><span class="client-desk-explorer-device-kind">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
     }).join('');
     var routePath = routeInfo ? routeInfo.path : '';
-    var routeMarkup = routeInfo ? routeInfo.segments.map(function (segment) {
-      return '<path class="client-desk-explorer-route-direction" d="' + segment + '" marker-end="url(#explorer-route-arrow)"></path>';
-    }).join('') : '';
+    var routeMarkup = routeInfo
+      ? '<path class="client-desk-explorer-route-direction" d="' + routeInfo.path + '" marker-end="url(#explorer-route-arrow)"></path>'
+      : '';
     var routeLabel = routeInfo
       ? routeInfo.nodes.map(function (nodeId) {
         var node = nodes.find(function (item) { return item[0] === nodeId; });
@@ -2383,8 +2380,27 @@
     var packetMarkup = '';
     if (packet && routePath) {
       var destination = explorerNodePosition(routeInfo.destination);
-      var packetLabel = escapeHtml(packet.protocol.split(' / ')[0]);
-      var packetShape = '<rect x="-26" y="-11" width="52" height="22" rx="5"></rect><text x="0" y="4">' + packetLabel + '</text>';
+      var packetMessage = packet.info.replace(/^(?:Standard )?query (A|AAAA) /i, '$1? ');
+      if (packetMessage.length > 40) packetMessage = packetMessage.slice(0, 39).trimEnd() + '…';
+      var lineBreak = packetMessage.length > 21 ? packetMessage.lastIndexOf(' ', 21) : -1;
+      if (lineBreak < 1 && packetMessage.length > 21) lineBreak = 21;
+      var packetLines = lineBreak > 0
+        ? [packetMessage.slice(0, lineBreak), packetMessage.slice(lineBreak + 1)]
+        : [packetMessage];
+      var bubbleWidth = 240;
+      var bubbleHeight = packetLines.length > 1 ? 56 : 40;
+      var packetStart = explorerNodePosition(packet.from);
+      var routeXs = routeInfo.nodes.map(function (nodeId) { return explorerNodePosition(nodeId)[0] * 10; });
+      var routeMinX = Math.min.apply(Math, routeXs);
+      var routeMaxX = Math.max.apply(Math, routeXs);
+      var bubbleOffset = Math.max(5 - routeMinX, Math.min(995 - routeMaxX - bubbleWidth, -bubbleWidth / 2));
+      var bubbleLeft = packetStart[0] * 10 + bubbleOffset;
+      var bubbleTail = packetStart[0] * 10 - bubbleLeft;
+      var bubbleText = packetLines.map(function (line, index) {
+        return '<tspan x="' + bubbleWidth / 2 + '" dy="' + (index ? 20 : 0) + '">' + escapeHtml(line) + '</tspan>';
+      }).join('');
+      var bubbleMarkup = '<g class="client-desk-explorer-packet-bubble" transform="translate(-' + bubbleTail + ' ' + (-bubbleHeight - 20) + ')"><path class="client-desk-explorer-packet-bubble-tail" d="M ' + (bubbleTail - 8) + ' ' + bubbleHeight + ' L ' + bubbleTail + ' ' + (bubbleHeight + 12) + ' L ' + (bubbleTail + 8) + ' ' + bubbleHeight + ' Z"></path><rect class="client-desk-explorer-packet-bubble-bg" x="0" y="0" width="' + bubbleWidth + '" height="' + bubbleHeight + '" rx="8"></rect><text class="client-desk-explorer-packet-bubble-text" x="' + bubbleWidth / 2 + '" y="' + (packetLines.length > 1 ? 20 : 25) + '">' + bubbleText + '</text></g>';
+      var packetShape = bubbleMarkup + '<circle class="client-desk-explorer-packet-dot" cx="0" cy="0" r="10"></circle>';
       packetMarkup = '<g class="client-desk-explorer-packet-motion" aria-hidden="true"><animateMotion dur="1.2s" path="' + routePath + '" fill="freeze"></animateMotion>' + packetShape + '</g><g class="client-desk-explorer-packet-static" transform="translate(' + destination[0] * 10 + ' ' + destination[1] * 5 + ')" aria-hidden="true">' + packetShape + '</g>';
     }
     return '<div class="client-desk-explorer-map" role="img" aria-label="Conceptual network map for ' + escapeHtml(lesson.name) + '">' +
