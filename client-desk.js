@@ -420,27 +420,7 @@
   }
 
   function renderMobileNavigation(navigation) {
-    var primary = navigation.filter(function (item) { return item.mobilePrimary; });
-    var secondary = navigation.filter(function (item) { return !item.mobilePrimary; });
-    var groups = [];
-    secondary.forEach(function (item) {
-      var label = item.mobileGroup || 'More';
-      var group = groups.find(function (entry) { return entry.label === label; });
-      if (!group) {
-        group = { label: label, items: [] };
-        groups.push(group);
-      }
-      group.items.push(item);
-    });
-    var currentSecondary = secondary.find(function (item) { return item.page === currentPortalPage; });
-    var moreLabel = currentSecondary ? 'More, current section: ' + currentSecondary.label : 'More sections';
-    var moreDescription = activeProfile.role === 'customer'
-      ? 'Project files, payments, and support.'
-      : 'Additional tools for your workspace.';
-    return '<nav class="client-desk-mobile-nav" aria-label="Main portal navigation">' + primary.map(function (item) { return renderPortalNavItem(item); }).join('') +
-      (secondary.length ? '<details class="client-desk-mobile-more"><summary class="client-desk-nav-link' + (currentSecondary ? ' is-active' : '') + '"' + (currentSecondary ? ' aria-current="page"' : '') + ' aria-label="' + escapeHtml(moreLabel) + '">' + portalIcon('more') + '<span>More</span></summary><button class="client-desk-mobile-more-backdrop" type="button" data-action="close-mobile-more" aria-label="Close more menu" aria-hidden="true" tabindex="-1"></button><div class="client-desk-mobile-more-sheet"><header><div><h2>More options</h2><p>' + escapeHtml(moreDescription) + '</p></div><button class="btn ghost" type="button" data-action="close-mobile-more">Close</button></header><nav class="client-desk-mobile-more-links" aria-label="More portal sections">' + groups.map(function (group) {
-        return '<section class="client-desk-mobile-more-group"><h3>' + escapeHtml(group.label) + '</h3>' + group.items.map(function (item) { return renderPortalNavItem(item, true); }).join('') + '</section>';
-      }).join('') + '</nav></div></details>' : '') + '</nav>';
+    return '<details class="client-desk-mobile-menu"><summary class="client-desk-mobile-menu-toggle" aria-label="Toggle portal menu"><svg class="bars" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="x" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><nav class="client-desk-mobile-menu-panel" aria-label="Portal sections">' + navigation.map(function (item) { return renderPortalNavItem(item); }).join('') + '</nav></details>';
   }
 
   function initials(profile) {
@@ -762,14 +742,14 @@
     var navigation = portalNavigation(profile);
     var secureLabel = window.isSecureContext ? (profile ? 'Secure session' : 'Secure connection') : 'Connection not secure';
     var secureIndicator = '<span class="client-desk-security-indicator">' + portalIcon('lock') + '<span>' + secureLabel + '</span></span>';
-    var portalHeader = '<header class="client-desk-portal-header"><div class="client-desk-portal-heading"><p class="client-desk-kicker">Private project workspace</p><h1>' + portalTitle + '</h1><p>' + portalDescription + '</p></div>' + secureIndicator + '</header>';
+    var mobileNav = profile && navigation.length ? renderMobileNavigation(navigation) : '';
+    var portalHeader = '<header class="client-desk-portal-header"><div class="client-desk-portal-heading"><p class="client-desk-kicker">Private project workspace</p><h1>' + portalTitle + '</h1><p>' + portalDescription + '</p></div>' + secureIndicator + mobileNav + '</header>';
     if (!profile || !navigation.length) {
       portalRoot.innerHTML = '<div class="client-desk-app" data-theme="' + portalTheme + '">' + portalHeader + '<main class="client-desk-main-content">' + content + '</main>' + portalFooter() + '</div>';
       return;
     }
 
     var navLinks = renderNavigationLinks(navigation);
-    var mobileNav = renderMobileNavigation(navigation);
     var searchLabel = currentPortalPage === 'tasks' ? 'Search task title, project, or staff'
       : currentPortalPage === 'team' ? 'Search team name or email' : 'Search projects, clients, or staff';
     var searchablePage = currentPortalPage === 'projects' || currentPortalPage === 'tasks' || currentPortalPage === 'team';
@@ -781,7 +761,7 @@
     var notifications = renderNotifications(profile);
     var currentLabel = portalPageTitle(currentPortalPage);
     var accountMenu = '<details class="client-desk-user-menu" id="clientDeskProfile"><summary><span class="client-desk-avatar" aria-hidden="true">' + escapeHtml(initials(profile)) + '</span><span><strong>' + escapeHtml(name) + '</strong><small>' + escapeHtml(role) + '</small></span><span class="client-desk-menu-chevron" aria-hidden="true">⌄</span></summary><div class="client-desk-user-popover"><p>' + escapeHtml(profile.email || '') + '</p><button type="button" data-action="theme">' + portalIcon(portalTheme === 'light' ? 'moon' : 'sun') + (portalTheme === 'light' ? 'Use dark appearance' : 'Use light appearance') + '</button><button type="button" data-action="signout">Sign Out</button></div></details>';
-    portalRoot.innerHTML = '<div class="client-desk-app" data-theme="' + portalTheme + '">' + portalHeader + '<nav class="client-desk-workspace-nav" aria-label="Portal sections">' + navLinks + '</nav><div class="client-desk-toolbar">' + search + '<div class="client-desk-top-actions"><div class="client-desk-notification-wrap"><button class="client-desk-icon-button" type="button" data-action="notifications" aria-label="Recent project updates" aria-expanded="false">' + portalIcon('bell') + '<span class="client-desk-notification-count" aria-label="' + recentActivityCount() + ' unread updates">' + (recentActivityCount() || '') + '</span></button>' + notifications + '</div><a class="client-desk-icon-button client-desk-help-button" href="#/contact" aria-label="Contact support">' + portalIcon('help') + '</a>' + accountMenu + '</div></div><div class="client-desk-breadcrumb"><a href="#portal-dashboard" data-portal-page="dashboard" data-back-dashboard' + (currentLabel === 'Dashboard' || currentLabel === 'Overview' ? ' hidden' : '') + '>Back to Dashboard</a><span>Portal</span><span aria-hidden="true">/</span><strong data-current-section>' + escapeHtml(currentLabel) + '</strong></div><main class="client-desk-main-content">' + content + '</main>' + portalFooter() + mobileNav + '</div>';
+    portalRoot.innerHTML = '<div class="client-desk-app" data-theme="' + portalTheme + '">' + portalHeader + '<nav class="client-desk-workspace-nav" aria-label="Portal sections">' + navLinks + '</nav><div class="client-desk-toolbar">' + search + '<div class="client-desk-top-actions"><div class="client-desk-notification-wrap"><button class="client-desk-icon-button" type="button" data-action="notifications" aria-label="Recent project updates" aria-expanded="false">' + portalIcon('bell') + '<span class="client-desk-notification-count" aria-label="' + recentActivityCount() + ' unread updates">' + (recentActivityCount() || '') + '</span></button>' + notifications + '</div><a class="client-desk-icon-button client-desk-help-button" href="#/contact" aria-label="Contact support">' + portalIcon('help') + '</a>' + accountMenu + '</div></div><div class="client-desk-breadcrumb"><a href="#portal-dashboard" data-portal-page="dashboard" data-back-dashboard' + (currentLabel === 'Dashboard' || currentLabel === 'Overview' ? ' hidden' : '') + '>Back to Dashboard</a><span>Portal</span><span aria-hidden="true">/</span><strong data-current-section>' + escapeHtml(currentLabel) + '</strong></div><main class="client-desk-main-content">' + content + '</main>' + portalFooter() + '</div>';
   }
 
   function portalFooter() {
@@ -3652,9 +3632,6 @@
         refreshNotificationPanel();
         var allPanel = portalRoot.querySelector('[data-notification-panel]');
         if (allPanel) allPanel.hidden = false;
-      } else if (action === 'close-mobile-more') {
-        var mobileMore = target.closest('.client-desk-mobile-more');
-        if (mobileMore) mobileMore.open = false;
       } else if (action === 'dashboard-widget-move') {
         var definitions = dashboardWidgetDefinitions().map(function (widget) { return widget[0]; });
         var currentOrder = dashboardPreferences.order.filter(function (key) { return definitions.indexOf(key) !== -1; });
@@ -3913,7 +3890,7 @@
       var courseTarget = portalRoot.querySelector('[data-course-chapter="' + studentCourseState.selectedCourseChapter + '"]');
       if (courseTarget) courseTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    portalRoot.querySelectorAll('.client-desk-mobile-more[open]').forEach(function (menu) { menu.open = false; });
+    portalRoot.querySelectorAll('.client-desk-mobile-menu[open]').forEach(function (menu) { menu.open = false; });
   }
 
   function handlePortalPagePopState(event) {
@@ -3957,7 +3934,7 @@
       else item.removeAttribute('aria-current');
     });
     portalRoot.querySelectorAll('.client-desk-nav-more[open]').forEach(function (menu) { menu.open = false; });
-    portalRoot.querySelectorAll('.client-desk-mobile-more[open]').forEach(function (menu) { menu.open = false; });
+    portalRoot.querySelectorAll('.client-desk-mobile-menu[open]').forEach(function (menu) { menu.open = false; });
     var notificationPanel = portalRoot.querySelector('[data-notification-panel]');
     var notificationButton = portalRoot.querySelector('[data-action="notifications"]');
     if (notificationPanel) notificationPanel.hidden = true;
@@ -4066,7 +4043,12 @@
       if (button) button.setAttribute('aria-expanded', 'false');
       var notificationWrap = portalRoot.querySelector('.client-desk-notification-wrap');
       if (notificationWrap) notificationWrap.classList.remove('is-open');
-      portalRoot.querySelectorAll('.client-desk-user-menu, .client-desk-mobile-more').forEach(function (menu) { menu.open = false; });
+      portalRoot.querySelectorAll('.client-desk-user-menu').forEach(function (menu) { menu.open = false; });
+      var mobileMenu = portalRoot.querySelector('.client-desk-mobile-menu[open]');
+      if (mobileMenu) {
+        mobileMenu.open = false;
+        mobileMenu.querySelector('summary').focus();
+      }
       portalRoot.querySelectorAll('.client-desk-reaction-picker[open]').forEach(function (picker) { picker.open = false; });
     }
   }
@@ -4084,7 +4066,7 @@
     portalRoot.querySelectorAll('.client-desk-reaction-picker[open]').forEach(function (picker) {
       if (!picker.contains(event.target)) picker.open = false;
     });
-    portalRoot.querySelectorAll('.client-desk-user-menu[open], .client-desk-mobile-more[open]').forEach(function (menu) {
+    portalRoot.querySelectorAll('.client-desk-user-menu[open], .client-desk-mobile-menu[open]').forEach(function (menu) {
       if (!menu.contains(event.target)) menu.open = false;
     });
   }
