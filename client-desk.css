@@ -347,21 +347,24 @@ html[data-theme="light"] .site-brand-transition-original { filter: brightness(0)
 .site-brand-transition.is-active.is-entering .site-brand-transition-key-backspace { animation: site-brand-transition-backspace-label 3.5s ease 1 both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-key-ctrl { animation: site-brand-transition-ctrl-label 3.5s ease 1 reverse both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-key-backspace { animation: site-brand-transition-backspace-label 3.5s ease 1 reverse both; }
-.site-brand-transition-hand { position: absolute; z-index: 3; top: 46%; left: 73%; width: 48%; height: auto; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); opacity: 0; transform: translate(22%, 32%); transform-origin: 12% 10%; }
+.site-brand-transition-hand { position: absolute; z-index: 3; top: 49%; left: 73%; width: 48%; height: auto; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); opacity: 0; transform: translate(22%, 32%); transform-origin: 12% 10%; }
+.site-brand-transition-hand-art { fill: #f7f7f7; stroke: #171717; }
 .site-brand-transition-hand path { stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .site-brand-transition-hand .site-brand-transition-hand-detail { fill: none; stroke-width: 1.8; }
-.site-brand-transition-hand-white { fill: #f7f7f7; stroke: #171717; }
-.site-brand-transition-hand-black { display: none; fill: #171717; stroke: #f7f7f7; }
-html[data-theme="light"] .site-brand-transition-hand-white { display: none; }
-html[data-theme="light"] .site-brand-transition-hand-black { display: inline; }
+.site-brand-transition-hand .site-brand-transition-hand-nail { fill: #dedede; stroke-width: 1.6; }
+.site-brand-transition-index-finger { transform-box: view-box; transform-origin: 112px 105px; }
+html[data-theme="light"] .site-brand-transition-hand-art { fill: #171717; stroke: #f7f7f7; }
+html[data-theme="light"] .site-brand-transition-hand .site-brand-transition-hand-nail { fill: #383838; }
 .site-brand-transition.is-active.is-entering .site-brand-transition-hand { animation: site-brand-transition-hand 3.5s cubic-bezier(.42, 0, .18, 1) 1 both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-hand { animation: site-brand-transition-hand 3.5s cubic-bezier(.42, 0, .18, 1) 1 reverse both; }
+.site-brand-transition.is-active.is-entering .site-brand-transition-index-finger { animation: site-brand-transition-finger-press 3.5s cubic-bezier(.42, 0, .18, 1) 1 both; }
+.site-brand-transition.is-active.is-leaving .site-brand-transition-index-finger { animation: site-brand-transition-finger-press 3.5s cubic-bezier(.42, 0, .18, 1) 1 reverse both; }
 @keyframes site-brand-transition-appear { to { opacity: 1; } }
 @keyframes site-brand-transition-color { 0%, 55% { opacity: 0; } 76%, 100% { opacity: 1; } }
 @keyframes site-brand-transition-key {
-  0%, 54% { width: 35.3%; transform: translateY(0); box-shadow: 0 .42rem 0 #b8b8b8, 0 .65rem 1rem rgba(0, 0, 0, .28); }
-  55%, 61% { width: 39%; transform: translateY(.32rem); box-shadow: 0 .1rem 0 #8e0000, 0 .3rem .6rem rgba(0, 0, 0, .3); }
-  68%, 100% { width: 39%; transform: translateY(0); box-shadow: 0 .42rem 0 #8e0000, 0 .65rem 1rem rgba(0, 0, 0, .28); }
+  0%, 54% { transform: translateY(0); box-shadow: 0 .42rem 0 #b8b8b8, 0 .65rem 1rem rgba(0, 0, 0, .28); }
+  55%, 61% { transform: translateY(.32rem); box-shadow: 0 .1rem 0 #8e0000, 0 .3rem .6rem rgba(0, 0, 0, .3); }
+  68%, 100% { transform: translateY(0); box-shadow: 0 .42rem 0 #8e0000, 0 .65rem 1rem rgba(0, 0, 0, .28); }
 }
 @keyframes site-brand-transition-highlight { 0%, 55%, 65%, 100% { opacity: 0; } 58%, 62% { opacity: .8; } }
 @keyframes site-brand-transition-ctrl-label { 0%, 55% { opacity: 1; } 61%, 100% { opacity: 0; } }
@@ -370,10 +373,15 @@ html[data-theme="light"] .site-brand-transition-hand-black { display: inline; }
   0%, 13% { opacity: 0; transform: translate(22%, 32%); }
   23% { opacity: .65; transform: translate(12%, 17%); }
   49%, 54% { opacity: 1; transform: translate(0, 0); }
-  58% { opacity: 1; transform: translate(-.2rem, .32rem); }
+  58% { opacity: 1; transform: translate(0, 0); }
   64% { opacity: 1; transform: translate(0, 0); }
   78% { opacity: 0; transform: translate(22%, 32%); }
   100% { opacity: 0; transform: translate(22%, 32%); }
+}
+@keyframes site-brand-transition-finger-press {
+  0%, 54% { transform: rotate(0); }
+  55%, 61% { transform: translate(.12rem, 0) rotate(-3deg); }
+  68%, 100% { transform: rotate(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .site-brand-transition { display: none !important; }
