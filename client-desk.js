@@ -2323,16 +2323,22 @@
     var currentNode = from;
     var start = explorerNodePosition(currentNode);
     var path = 'M ' + start[0] * 10 + ' ' + start[1] * 5;
+    var nodes = [currentNode];
+    var segments = [];
     for (var index = 0; index < route.length; index++) {
       var link = links.find(function (item) { return item.id === route[index]; });
       if (!link) return '';
       var nextNode = currentNode === link.from ? link.to : currentNode === link.to ? link.from : '';
       if (!nextNode) return '';
       var position = explorerNodePosition(nextNode);
+      var segment = 'M ' + start[0] * 10 + ' ' + start[1] * 5 + ' L ' + position[0] * 10 + ' ' + position[1] * 5;
       path += ' L ' + position[0] * 10 + ' ' + position[1] * 5;
+      segments.push(segment);
+      nodes.push(nextNode);
       currentNode = nextNode;
+      start = position;
     }
-    return { path: path, destination: currentNode };
+    return { path: path, destination: currentNode, nodes: nodes, segments: segments };
   }
 
   function renderExplorerNetworkMap(lesson, currentEvent) {
@@ -2340,15 +2346,16 @@
     var packet = packetInfo && packetInfo.packet;
     var route = packet ? packet.route : [];
     var links = [
-      { id: 'client-router', from: 'client', to: 'router', d: 'M 110 350 L 390 240' },
-      { id: 'router-dns', from: 'router', to: 'dns', d: 'M 390 240 L 680 125' },
-      { id: 'dns-server', from: 'dns', to: 'server', d: 'M 680 125 L 860 155' },
-      { id: 'router-internet', from: 'router', to: 'internet', d: 'M 390 240 L 720 360' },
-      { id: 'internet-server', from: 'internet', to: 'server', d: 'M 720 360 L 860 155' },
-      { id: 'dns-internet', from: 'dns', to: 'internet', d: 'M 680 125 L 720 360' }
+      { id: 'client-router', from: 'client', to: 'router' },
+      { id: 'router-dns', from: 'router', to: 'dns' },
+      { id: 'dns-server', from: 'dns', to: 'server' },
+      { id: 'router-internet', from: 'router', to: 'internet' },
+      { id: 'internet-server', from: 'internet', to: 'server' },
+      { id: 'dns-internet', from: 'dns', to: 'internet' }
     ];
     var routeInfo = packet ? explorerRoutePath(links, route, packet.from) : null;
     var activeNodes = routeInfo ? [packet.from, routeInfo.destination] : [];
+    var visitedNodes = routeInfo ? routeInfo.nodes.slice(1) : [];
     var isDns = lesson.id === 'dns';
     var nodes = lesson.id === 'ipsec'
       ? [
@@ -2374,14 +2381,25 @@
           ['internet', 'Internet', 'External network', 'NET']
         ];
     var linkMarkup = links.map(function (link) {
-      return '<path class="client-desk-explorer-link' + (route.indexOf(link.id) !== -1 ? ' is-active' : '') + '" data-route-link="' + link.id + '" d="' + link.d + '"></path>';
+      var from = explorerNodePosition(link.from);
+      var to = explorerNodePosition(link.to);
+      var path = 'M ' + from[0] * 10 + ' ' + from[1] * 5 + ' L ' + to[0] * 10 + ' ' + to[1] * 5;
+      return '<path class="client-desk-explorer-link' + (route.indexOf(link.id) !== -1 ? ' is-active' : '') + '" data-route-link="' + link.id + '" d="' + path + '"></path>';
     }).join('');
     var nodeMarkup = nodes.map(function (node) {
       var position = explorerNodePosition(node[0]);
-      return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon" aria-hidden="true">' + explorerDeviceIcon(node[3]) + '</span><span class="client-desk-explorer-device-kind">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
+      return '<div class="client-desk-explorer-device is-' + node[0] + (activeNodes.indexOf(node[0]) !== -1 ? ' is-active' : '') + (visitedNodes.indexOf(node[0]) !== -1 ? ' is-visited' : '') + '" style="left:' + position[0] + '%;top:' + position[1] + '%"><span class="client-desk-explorer-device-icon" aria-hidden="true">' + explorerDeviceIcon(node[3]) + '</span><span class="client-desk-explorer-device-kind">' + escapeHtml(node[3]) + '</span><strong>' + escapeHtml(node[1]) + '</strong><small>' + escapeHtml(node[2]) + '</small></div>';
     }).join('');
     var routePath = routeInfo ? routeInfo.path : '';
-    var routeMarkup = routePath ? '<path class="client-desk-explorer-route-direction" d="' + routePath + '" marker-end="url(#explorer-route-arrow)"></path>' : '';
+    var routeMarkup = routeInfo ? routeInfo.segments.map(function (segment) {
+      return '<path class="client-desk-explorer-route-direction" d="' + segment + '" marker-end="url(#explorer-route-arrow)"></path>';
+    }).join('') : '';
+    var routeLabel = routeInfo
+      ? routeInfo.nodes.map(function (nodeId) {
+        var node = nodes.find(function (item) { return item[0] === nodeId; });
+        return node ? node[1] : nodeId;
+      }).join(' → ')
+      : 'Waiting for next packet';
     var packetMarkup = '';
     if (packet && routePath) {
       var destination = explorerNodePosition(routeInfo.destination);
@@ -2392,7 +2410,7 @@
     return '<div class="client-desk-explorer-map" role="img" aria-label="Conceptual network map for ' + escapeHtml(lesson.name) + '">' +
       '<svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="explorer-route-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 8 4 0 8z"></path></marker></defs>' + linkMarkup + routeMarkup + '</svg>' +
       nodeMarkup + '<svg class="client-desk-explorer-packet-layer" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">' + packetMarkup + '</svg>' +
-      '<div class="client-desk-explorer-map-label">NETWORK VIEW · HIGHLIGHTED ROUTE</div>' +
+      '<div class="client-desk-explorer-map-label">HOP ROUTE · ' + escapeHtml(routeLabel) + '</div>' +
       '<div class="client-desk-explorer-map-note">Illustrative traffic only — no packets are sent from your device.</div></div>';
   }
 

@@ -1326,12 +1326,14 @@
 .client-desk-explorer-packet-motion text, .client-desk-explorer-packet-static text { fill: #07111a; font: 700 12px var(--mono); text-anchor: middle; }
 .client-desk-explorer-packet-static { display: none; }
 .client-desk-explorer-map-label, .client-desk-explorer-map-note { position: absolute; z-index: 1; color: var(--desk-muted); font-size: .58rem; letter-spacing: .08em; }
-.client-desk-explorer-map-label { top: .55rem; left: .65rem; }
+.client-desk-explorer-map-label { top: .45rem; left: .45rem; max-width: 72%; padding: .2rem .35rem; border: 1px solid color-mix(in srgb, var(--desk-accent) 24%, var(--desk-border)); border-radius: var(--desk-radius); background: color-mix(in srgb, var(--desk-bg) 88%, transparent); color: var(--desk-accent-text); font-size: .54rem; letter-spacing: .035em; line-height: 1.4; }
 .client-desk-explorer-map-note { right: .55rem; bottom: .45rem; max-width: 72%; text-align: right; letter-spacing: 0; }
 .client-desk-explorer-device { position: absolute; z-index: 2; display: grid; justify-items: center; gap: .12rem; width: clamp(4.5rem, 8vw, 6.2rem); padding: 0; border: 0; background: transparent; color: var(--desk-text); text-align: center; transform: translate(-50%,-50%); }
 .client-desk-explorer-device.is-active .client-desk-explorer-device-icon { color: var(--desk-accent); filter: drop-shadow(0 0 .35rem color-mix(in srgb, var(--desk-accent) 45%, transparent)); }
 .client-desk-explorer-device.is-active strong { color: var(--desk-accent-text); }
-.client-desk-explorer-device-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--desk-muted); }
+.client-desk-explorer-device-icon { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--desk-muted); }
+.client-desk-explorer-device.is-visited .client-desk-explorer-device-icon::before, .client-desk-explorer-device.is-visited .client-desk-explorer-device-icon::after { position: absolute; inset: .12rem; border: 1px solid var(--desk-accent); border-radius: 50%; content: ""; pointer-events: none; animation: client-desk-hop-ripple 1.8s ease-out infinite; }
+.client-desk-explorer-device.is-visited .client-desk-explorer-device-icon::after { animation-delay: .65s; }
 .client-desk-explorer-device-icon svg { display: block; width: 100%; height: 100%; padding: .3rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
 .client-desk-explorer-device-kind { color: var(--desk-accent-text); font: 600 .52rem/1 var(--mono); }
 .client-desk-explorer-device strong { font-size: .65rem; line-height: 1.2; text-shadow: 0 1px .35rem var(--desk-bg); }
@@ -1388,8 +1390,10 @@
 .client-desk-explorer-detail-nav { display: flex; justify-content: space-between; gap: .35rem; margin-top: .75rem; }
 .client-desk-explorer-detail-nav .btn { min-height: 1.9rem; padding: .25rem .45rem; font-size: .62rem; }
 @keyframes client-desk-route-flow { to { stroke-dashoffset: -28; } }
+@keyframes client-desk-hop-ripple { 0% { opacity: .7; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.9); } }
 @media (prefers-reduced-motion: reduce) {
   .client-desk-explorer-route-direction { animation: none; }
+  .client-desk-explorer-device.is-visited .client-desk-explorer-device-icon::before, .client-desk-explorer-device.is-visited .client-desk-explorer-device-icon::after { animation: none; opacity: .55; transform: scale(1.2); }
   .client-desk-explorer-packet-motion { display: none; }
   .client-desk-explorer-packet-static { display: block; }
 }
