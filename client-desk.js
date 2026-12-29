@@ -2438,18 +2438,21 @@
 
   function renderExplorerPacketFlow(lesson, currentEvent) {
     var activePacket = explorerPacketAt(lesson, currentEvent.index);
+    var totalPackets = lesson.events.filter(function (event) { return Boolean(event.packet); }).length;
+    var packetNumber = 0;
     var packets = lesson.events.map(function (event, index) {
       if (index > currentEvent.index || !event.packet) return '';
       var packet = event.packet;
-      var packetNumber = lesson.events.slice(0, index + 1).filter(function (item) { return Boolean(item.packet); }).length;
+      packetNumber++;
       var isSelected = activePacket && activePacket.index === index;
-      return '<li><button type="button" class="client-desk-explorer-flow-event' + (isSelected ? ' is-selected' : '') + '" data-action="explorer-event" data-explorer-event="' + index + '" aria-label="Show packet ' + packetNumber + '" aria-current="' + Boolean(isSelected) + '">' +
-        '<span class="client-desk-explorer-flow-event-head"><span>PACKET ' + String(packetNumber).padStart(2, '0') + ' · ' + escapeHtml(packet.time) + '</span><span class="client-desk-explorer-packet-type is-' + packet.protocol.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '">' + escapeHtml(packet.protocol) + '</span></span>' +
+      var packetLabel = 'Packet ' + packetNumber + ' of ' + totalPackets;
+      return '<li><button type="button" class="client-desk-explorer-flow-event' + (isSelected ? ' is-selected' : '') + '" data-action="explorer-event" data-explorer-event="' + index + '" aria-label="Show ' + packetLabel + ': ' + escapeHtml(packet.protocol) + ', ' + escapeHtml(packet.source) + ' to ' + escapeHtml(packet.destination) + '" aria-current="' + (isSelected ? 'step' : 'false') + '">' +
+        '<span class="client-desk-explorer-flow-index" aria-hidden="true">' + String(packetNumber).padStart(2, '0') + '</span><span class="client-desk-explorer-flow-body"><span class="client-desk-explorer-flow-event-head"><span>PACKET ' + String(packetNumber).padStart(2, '0') + ' OF ' + String(totalPackets).padStart(2, '0') + ' · ' + escapeHtml(packet.time) + '</span><span class="client-desk-explorer-packet-type is-' + packet.protocol.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '">' + escapeHtml(packet.protocol) + '</span></span>' +
         '<span class="client-desk-explorer-flow-endpoints"><span><small>FROM</small><strong>' + escapeHtml(packet.source) + '</strong></span><span class="client-desk-explorer-flow-arrow" aria-hidden="true">→</span><span><small>TO</small><strong>' + escapeHtml(packet.destination) + '</strong></span></span>' +
-        '<strong class="client-desk-explorer-flow-info">' + escapeHtml(packet.info) + '</strong><span class="client-desk-explorer-flow-size">SIZE · ' + escapeHtml(packet.size) + '</span></button></li>';
+        '<strong class="client-desk-explorer-flow-info">' + escapeHtml(packet.info) + '</strong><span class="client-desk-explorer-flow-size">SIZE · ' + escapeHtml(packet.size) + '</span></span></button></li>';
     }).join('');
     var packetCount = lesson.events.slice(0, currentEvent.index + 1).filter(function (event) { return Boolean(event.packet); }).length;
-    return '<section class="client-desk-explorer-flow" id="explorer-packet-flow" aria-labelledby="explorer-flow-title"><div class="client-desk-explorer-flow-head"><div><h3 id="explorer-flow-title">Packet flow</h3><p>' + packetCount + ' packet' + (packetCount === 1 ? '' : 's') + ' up to this event · Select one to revisit it</p></div></div>' +
+    return '<section class="client-desk-explorer-flow" id="explorer-packet-flow" aria-labelledby="explorer-flow-title"><div class="client-desk-explorer-flow-head"><div><h3 id="explorer-flow-title">Packet flow</h3><p>' + packetCount + ' of ' + totalPackets + ' packets reached · Select a numbered packet to revisit it</p></div></div>' +
       (packets ? '<ol class="client-desk-explorer-flow-list" aria-label="Packets in this lesson">' + packets + '</ol>' : '<p class="client-desk-explorer-no-packets">No packets yet. Advance the lesson to watch the exchange.</p>') + '</section>';
   }
 
