@@ -4762,20 +4762,20 @@
     dialog.setAttribute('aria-describedby', 'siteWelcomeDescription');
     dialog.innerHTML =
       '<div class="site-welcome-frame">' +
-        '<div class="site-welcome-topline"><span>FIXERCTRL / WELCOME PANEL</span><button class="site-welcome-close" type="button" data-welcome-close aria-label="Close welcome">×</button></div>' +
+        '<div class="site-welcome-topline"><span>FIXERCTRL / QUICK START</span><button class="site-welcome-close" type="button" data-welcome-close aria-label="Close welcome">×</button></div>' +
         '<div class="site-welcome-content">' +
           '<p class="site-welcome-kicker">A practical place to start</p>' +
           '<h2 id="siteWelcomeTitle">Welcome to FixerCtrl</h2>' +
           '<p id="siteWelcomeDescription" class="site-welcome-description">Friendly IT support, web solutions, and practical security for individuals and small businesses.</p>' +
-          '<div class="site-welcome-actions"><a class="site-welcome-action site-welcome-action-primary" href="#/" data-welcome-close-link>Skip to site <span aria-hidden="true">→</span></a></div>' +
-          '<p class="site-welcome-prompt"><span aria-hidden="true">01</span> Optional: choose a theme</p>' +
+          '<div class="site-welcome-actions"><a class="site-welcome-action site-welcome-action-primary" href="#/" data-welcome-close-link>Continue to site <span aria-hidden="true">→</span></a></div>' +
+          '<p class="site-welcome-prompt"><span aria-hidden="true">01</span> Choose a theme (optional)</p>' +
           '<div class="site-welcome-themes" role="group" aria-label="Choose a site theme">' +
             '<button class="site-welcome-theme" type="button" data-welcome-theme="dark" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-dark" aria-hidden="true"></span><strong>Dark mode</strong></button>' +
             '<button class="site-welcome-theme" type="button" data-welcome-theme="light" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-light" aria-hidden="true"></span><strong>Light mode</strong></button>' +
           '</div>' +
-          '<p class="site-welcome-prompt"><span aria-hidden="true">02</span> Popular pages</p>' +
+          '<p class="site-welcome-prompt"><span aria-hidden="true">02</span> Explore popular pages</p>' +
           '<nav class="site-welcome-choices" aria-label="Popular pages"><a class="site-welcome-action site-welcome-action-secondary" href="#/freelancer" data-welcome-close-link>Services</a><a class="site-welcome-action site-welcome-action-secondary" href="#/projects" data-welcome-close-link>Projects</a><a class="site-welcome-action site-welcome-action-secondary" href="#/client-desk" data-welcome-close-link>Client &amp; Staff Portal</a><a class="site-welcome-action site-welcome-action-secondary" href="#/blog" data-welcome-close-link>Blog</a><a class="site-welcome-action site-welcome-action-secondary" href="#/podcast" data-welcome-close-link>Podcast</a><a class="site-welcome-action site-welcome-action-secondary" href="#/contact" data-welcome-close-link>Contact</a></nav>' +
-          '<p class="site-welcome-footnote">Choose a theme if you like, then explore without signing in. <a href="#/terms" data-welcome-close-link>Privacy briefing</a></p>' +
+          '<p class="site-welcome-footnote">Explore freely without signing in. <a href="#/terms" data-welcome-close-link>Privacy briefing</a></p>' +
         '</div>' +
       '</div>';
     document.body.appendChild(dialog);
