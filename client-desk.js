@@ -2,6 +2,7 @@
   'use strict';
 
   var client = null;
+  var clientInitialization = null;
   var portalRoot = null;
   var activeProfile = null;
   var progressChannel = null;
@@ -857,12 +858,15 @@
       '<p class="client-desk-footnote">For assistance, use the <a href="#/contact">contact page</a>.</p></div>', null);
   }
 
-  function loadSupabase(done) {
+  function loadSupabase(done, failed) {
     if (window.supabase && window.supabase.createClient) return done();
+    var reportLoadFailure = function () {
+      failed(new Error('Secure sign-in could not be loaded. Check your connection and try again.'));
+    };
     var existing = document.querySelector('script[data-supabase-client]');
     if (existing) {
       existing.addEventListener('load', done, { once: true });
-      existing.addEventListener('error', function () { showSetupRequired('Secure sign-in could not be loaded. Check your connection and try again.'); }, { once: true });
+      existing.addEventListener('error', reportLoadFailure, { once: true });
       return;
     }
     var script = document.createElement('script');
@@ -872,8 +876,86 @@
     script.async = true;
     script.dataset.supabaseClient = 'true';
     script.onload = done;
-    script.onerror = function () { showSetupRequired('Secure sign-in could not be loaded. Check your connection and try again.'); };
+    script.onerror = reportLoadFailure;
     document.head.appendChild(script);
+  }
+
+  function initializeAuthClient() {
+    if (client) return Promise.resolve(client);
+    if (clientInitialization) return clientInitialization;
+    var config = window.FIXERCTRL_PORTAL_CONFIG || {};
+    if (!config.supabaseUrl || !config.supabaseAnonKey) {
+      return Promise.reject(new Error('The secure sign-in service has not been configured yet.'));
+    }
+    clientInitialization = new Promise(function (resolve, reject) {
+      loadSupabase(function () {
+        if (!window.supabase || !window.supabase.createClient) {
+          reject(new Error('The authentication library did not initialize.'));
+          return;
+        }
+        client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        client.auth.onAuthStateChange(function (_event, session) {
+          updateSiteAccountAvatar(session && session.user);
+          if (portalRoot && portalRoot.isConnected) window.setTimeout(function () { onSession(session); }, 0);
+        });
+        resolve(client);
+      }, reject);
+    });
+    return clientInitialization;
+  }
+
+  function updateSiteAccountAvatar(user) {
+    var avatar = document.getElementById('siteAccountAvatar');
+    if (!avatar) return;
+    if (!user) {
+      avatar.hidden = true;
+      return;
+    }
+    var profile = activeProfile && activeProfile.id === user.id
+      ? activeProfile
+      : {
+        id: user.id,
+        email: user.email,
+        display_name: user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)
+      };
+    var name = profile.display_name || profile.email || 'Signed-in user';
+    var initialsNode = avatar.querySelector('[data-site-account-initials]');
+    var emailNode = avatar.querySelector('[data-site-account-email]');
+    if (initialsNode) initialsNode.textContent = initials(profile);
+    if (emailNode) emailNode.textContent = profile.email || '';
+    avatar.setAttribute('aria-label', 'Open Client Portal for ' + name);
+    avatar.title = 'Client Portal · ' + name;
+    avatar.hidden = false;
+  }
+
+  function initializeSiteAccountAvatar() {
+    var avatar = document.getElementById('siteAccountAvatar');
+    var navigation = document.getElementById('mainNav');
+    var tools = document.querySelector('#siteHeader .tools');
+    if (!avatar || !navigation || !tools) return;
+
+    function placeAvatar() {
+      var isMobile = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+      var parent = isMobile ? navigation : tools;
+      if (avatar.parentNode !== parent) parent.appendChild(avatar);
+    }
+
+    placeAvatar();
+    if (window.matchMedia) {
+      var mobileNavigation = window.matchMedia('(max-width: 900px)');
+      if (typeof mobileNavigation.addEventListener === 'function') mobileNavigation.addEventListener('change', placeAvatar);
+      else if (typeof mobileNavigation.addListener === 'function') mobileNavigation.addListener(placeAvatar);
+    }
+    var config = window.FIXERCTRL_PORTAL_CONFIG || {};
+    if (!config.supabaseUrl || !config.supabaseAnonKey) return;
+    initializeAuthClient().then(function (authClient) {
+      return authClient.auth.getSession();
+    }).then(function (response) {
+      if (response.error) throw response.error;
+      updateSiteAccountAvatar(response.data.session && response.data.session.user);
+    }).catch(function (error) {
+      console.error('The signed-in navigation account could not be loaded.', error);
+    });
   }
 
   function renderSignIn() {
@@ -1732,6 +1814,7 @@
     var profileResult = await client.from('client_profiles').select('id,display_name,role').eq('id', activeProfile.id).single();
     if (profileResult.error) throw profileResult.error;
     activeProfile = Object.assign({}, profileResult.data, { email: activeProfile.email });
+    updateSiteAccountAvatar({ id: activeProfile.id, email: activeProfile.email });
     if (activeProfile.role === 'deleted') {
       renderPendingDeletion();
       return;
@@ -4390,29 +4473,14 @@
   window.initClientDesk = function () {
     portalRoot = document.getElementById('clientDeskApp');
     if (!portalRoot) return;
-    if (client) {
-      client.auth.getSession().then(function (response) {
-        if (response.error) showSetupRequired(response.error.message);
-        else onSession(response.data.session);
-      });
-      return;
-    }
-    var config = window.FIXERCTRL_PORTAL_CONFIG || {};
-    if (!config.supabaseUrl || !config.supabaseAnonKey) {
-      showSetupRequired('The secure sign-in service has not been configured yet.');
-      return;
-    }
-    loadSupabase(function () {
-      if (!window.supabase || !window.supabase.createClient) {
-        showSetupRequired('The authentication library did not initialize.');
-        return;
-      }
-      client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-      client.auth.onAuthStateChange(function (_event, session) { window.setTimeout(function () { onSession(session); }, 0); });
-      client.auth.getSession().then(function (response) {
-        if (response.error) showSetupRequired(response.error.message);
-        else onSession(response.data.session);
-      });
+    initializeAuthClient().then(function (authClient) {
+      return authClient.auth.getSession();
+    }).then(function (response) {
+      if (response.error) throw response.error;
+      updateSiteAccountAvatar(response.data.session && response.data.session.user);
+      onSession(response.data.session);
+    }).catch(function (error) {
+      showSetupRequired(error.message);
     });
   };
 
@@ -4763,6 +4831,7 @@
   }
 
   initializeBrandTransitions();
+  initializeSiteAccountAvatar();
   initializeSiteWelcome();
   initializePublicAnnouncements();
   document.addEventListener('click', handleAction);
