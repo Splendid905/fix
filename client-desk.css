@@ -958,7 +958,8 @@ html[data-theme="light"] .site-brand-transition-hand .site-brand-transition-hand
   font-family: var(--font);
 }
 .site-welcome-dialog::before { position: absolute; z-index: 0; inset: 0; background: linear-gradient(125deg, rgba(10, 12, 13, .78), rgba(10, 12, 13, .58) 58%, rgba(10, 12, 13, .46)), url("assets/uthukela.jpg") center 42% / cover; content: ""; filter: grayscale(1); }
-.site-welcome-dialog::backdrop { background: rgba(10, 10, 10, .46); backdrop-filter: blur(3px); }
+.site-welcome-dialog::backdrop { background: #0a0a0a; }
+body.site-welcome-fallback-open::after { z-index: 54; background: #0a0a0a; opacity: 1; mix-blend-mode: normal; }
 .site-welcome-frame { position: relative; z-index: 1; padding: clamp(1rem, 3.5vw, 1.5rem); }
 .site-welcome-topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid rgba(226, 230, 228, .22); color: #c7cbc9; font: 600 .68rem var(--mono); letter-spacing: .08em; }
 .site-welcome-close { display: grid; flex: 0 0 auto; place-items: center; width: var(--button-height, 2.75rem); height: var(--button-height, 2.75rem); padding: 0; border: 1px solid rgba(176, 207, 190, .55); border-radius: var(--radius, 14px); background: rgba(40, 54, 47, .92); color: #b9d7c8; font-size: 1.5rem; cursor: pointer; }
@@ -984,14 +985,15 @@ html[data-theme="light"] .site-brand-transition-hand .site-brand-transition-hand
 .site-welcome-actions { display: grid; justify-items: center; margin-top: .15rem; }
 .site-welcome-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .site-welcome-action { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-width: 0; min-height: var(--button-height, 2.75rem); padding: .4rem .65rem; border: 1px solid rgba(232, 233, 229, .62); border-radius: var(--radius, 14px); font: inherit; font-size: .9rem; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; transition: background .18s ease, color .18s ease, transform .18s ease; }
-.site-welcome-action-primary { background: #e7e5de; color: #1b1d1c; }
+.site-welcome-action-primary { border-color: var(--btn-border); background: var(--accent); color: #0a0a0a; box-shadow: 3px 3px 0 rgba(242, 242, 242, .22); }
 .site-welcome-actions .site-welcome-action-primary { width: min(100%, 20rem); }
 .site-welcome-action-primary span { font-size: 1.1rem; }
-.site-welcome-action-secondary { background: rgba(24, 27, 27, .82); color: #e5e6e3; }
-.site-welcome-action:hover, .site-welcome-action:focus-visible { border-color: rgba(232, 233, 229, .82); text-decoration: none; }
-.site-welcome-action-primary:hover, .site-welcome-action-primary:focus-visible { background: #d8d6cf; color: #1b1d1c; }
-.site-welcome-action-secondary:hover, .site-welcome-action-secondary:focus-visible { background: #303432; color: #f0f0ec; }
-.site-welcome-action:active { transform: translate(1px, 1px); }
+.site-welcome-action-secondary { border-color: var(--line); background: rgba(10, 10, 10, .9); color: #efefec; box-shadow: none; }
+.site-welcome-action:hover, .site-welcome-action:focus-visible { border-color: var(--accent); text-decoration: none; }
+.site-welcome-action-primary:hover, .site-welcome-action-primary:focus-visible { filter: brightness(1.08); transform: translate(-1px, -1px); }
+.site-welcome-action-secondary:hover, .site-welcome-action-secondary:focus-visible { background: rgba(29, 155, 240, .12); color: #f0f0ec; }
+.site-welcome-action-primary:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgba(242, 242, 242, .22); }
+.site-welcome-action-secondary:active { transform: translate(1px, 1px); }
 .site-welcome-dialog :focus-visible { outline: 3px solid #b9d7c8; outline-offset: 3px; }
 .site-welcome-footnote { margin: 0; color: #c9ccca; font-size: .78rem; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
 .privacy-briefing { display: grid; gap: .75rem; margin: 1.1rem 0; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--line); border-radius: var(--radius, 14px); background: linear-gradient(135deg, var(--surface-strong), var(--bg-2)); box-shadow: var(--shadow); }

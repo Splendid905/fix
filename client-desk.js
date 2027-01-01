@@ -4694,7 +4694,7 @@
     dialog.setAttribute('aria-describedby', 'siteWelcomeDescription');
     dialog.innerHTML =
       '<div class="site-welcome-frame">' +
-        '<div class="site-welcome-topline"><span>FIXERCTRL / ARRIVAL 001</span><button class="site-welcome-close" type="button" data-welcome-close aria-label="Close welcome">×</button></div>' +
+        '<div class="site-welcome-topline"><span>FIXERCTRL / WELCOME PANEL</span><button class="site-welcome-close" type="button" data-welcome-close aria-label="Close welcome">×</button></div>' +
         '<div class="site-welcome-content">' +
           '<p class="site-welcome-kicker">A practical place to start</p>' +
           '<h2 id="siteWelcomeTitle">Welcome to FixerCtrl</h2>' +
@@ -4716,6 +4716,7 @@
       dismissedThisVisit = true;
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       else dialog.removeAttribute('open');
+      document.body.classList.remove('site-welcome-fallback-open');
     }
 
     function syncThemeChoices() {
@@ -4731,7 +4732,10 @@
       if (onClientPortalRoute() || dismissedThisVisit || dialog.open) return;
       syncThemeChoices();
       if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
+      else {
+        document.body.classList.add('site-welcome-fallback-open');
+        dialog.setAttribute('open', '');
+      }
     }
 
     dialog.querySelectorAll('[data-welcome-theme]').forEach(function (button) {
