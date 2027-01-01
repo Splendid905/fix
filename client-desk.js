@@ -6,6 +6,8 @@
   var portalRoot = null;
   var activeProfile = null;
   var progressChannel = null;
+  var profileAccessChannel = null;
+  var profileAccessUserId = '';
   var progressRefreshTimer = null;
   var announcementRefreshTimer = null;
   var currentPortalSection = 'Dashboard';
@@ -240,7 +242,8 @@
       { label: 'Calendar', icon: 'calendar', page: 'calendar', mobileGroup: 'Work', mobileDescription: 'See upcoming work and deadlines.' },
       { label: 'Analytics & Reports', icon: 'finance', page: 'analytics', mobileGroup: 'Business', mobileDescription: 'Review pipeline and performance.' },
       { label: 'Finance', icon: 'finance', page: 'finance', mobileGroup: 'Business', mobileDescription: 'Manage invoices and billing.' },
-      { label: 'Settings', icon: 'settings', page: 'settings', mobileGroup: 'Workspace', mobileDescription: 'Adjust workspace preferences.' }
+      { label: 'Settings', icon: 'settings', page: 'settings', mobileGroup: 'Workspace', mobileDescription: 'Adjust workspace preferences.' },
+      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'Account', mobileDescription: 'Edit your name, bio, and profile photo.' }
     ];
     if (profile.role === 'freelancer') return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
@@ -249,7 +252,7 @@
       { label: 'Documents', icon: 'files', page: 'documents', mobileGroup: 'My workspace', mobileDescription: 'Open files shared on assigned projects.' },
       { label: 'Team Communication', icon: 'messages', page: 'communication', mobilePrimary: true },
       { label: 'Calendar', icon: 'calendar', page: 'calendar', mobilePrimary: true },
-      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'My workspace', mobileDescription: 'Review your account details.' }
+      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'My workspace', mobileDescription: 'Edit your name, bio, and profile photo.' }
     ];
     if (profile.role === 'student') return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
@@ -258,7 +261,7 @@
       { label: 'Protocol Lab', icon: 'services', page: 'explorer', mobileGroup: 'Study tools', mobileDescription: 'Visualize how network protocols exchange data.' },
       { label: 'Resources', icon: 'files', page: 'resources', mobileGroup: 'Study tools', mobileDescription: 'Notes, labs, flashcards, and references.' },
       { label: 'Progress', icon: 'finance', page: 'progress', mobileGroup: 'Study tools', mobileDescription: 'Track readiness and completed lessons.' },
-      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'Account', mobileDescription: 'Review your student account.' }
+      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'Account', mobileDescription: 'Edit your name, bio, and profile photo.' }
     ];
     return [
       { label: 'Dashboard', icon: 'home', page: 'dashboard', mobilePrimary: true },
@@ -267,6 +270,7 @@
       { label: 'Documents', icon: 'files', page: 'documents', mobileGroup: 'Your project', mobileDescription: 'Open shared files and deliverables.' },
       { label: 'Messages', icon: 'messages', page: 'messages', mobilePrimary: true },
       { label: 'Invoices & Payments', icon: 'billing', page: 'billing', mobileGroup: 'Your project', mobileDescription: 'Review quotes, invoices, and payment status.' },
+      { label: 'Profile', icon: 'team', page: 'profile', mobileGroup: 'Account', mobileDescription: 'Edit your name, bio, and profile photo.' },
       { label: 'Support', icon: 'support', href: '#/contact', mobileGroup: 'Get help', mobileDescription: 'Contact FixerCtrl about your project.' }
     ];
   }
@@ -388,7 +392,7 @@
 
   function portalPageAllowed(page, role) {
     var allowed = {
-      owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings'],
+      owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings', 'profile'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
       customer: ['dashboard', 'services', 'projects', 'documents', 'messages', 'billing', 'profile'],
       student: ['dashboard', 'course', 'explorer', 'practice', 'resources', 'progress', 'profile']
@@ -895,7 +899,9 @@
         }
         client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
         client.auth.onAuthStateChange(function (_event, session) {
-          updateSiteAccountAvatar(session && session.user);
+          var user = session && session.user;
+          updateSiteAccountAvatar(user);
+          if (user) refreshSiteAccountProfile(user);
           if (portalRoot && portalRoot.isConnected) window.setTimeout(function () { onSession(session); }, 0);
         });
         resolve(client);
@@ -904,28 +910,85 @@
     return clientInitialization;
   }
 
-  function updateSiteAccountAvatar(user) {
+  function loadProfilePhoto(path, imageNode, fallbackNode) {
+    if (!imageNode) return;
+    imageNode.dataset.photoPath = path || '';
+    imageNode.hidden = true;
+    imageNode.removeAttribute('src');
+    if (fallbackNode) fallbackNode.hidden = false;
+    if (!path || !client) return;
+    client.storage.from('client-profile-photos').createSignedUrl(path, 3600).then(function (response) {
+      if (response.error) throw response.error;
+      if (imageNode.dataset.photoPath !== path) return;
+      imageNode.onload = function () {
+        if (imageNode.dataset.photoPath !== path) return;
+        imageNode.hidden = false;
+        if (fallbackNode) fallbackNode.hidden = true;
+      };
+      imageNode.onerror = function () {
+        if (imageNode.dataset.photoPath !== path) return;
+        imageNode.hidden = true;
+        if (fallbackNode) fallbackNode.hidden = false;
+        console.error('A profile photo could not be displayed.');
+      };
+      imageNode.src = response.data.signedUrl;
+    }).catch(function (error) {
+      if (imageNode.dataset.photoPath !== path) return;
+      console.error('A profile photo could not be loaded.', error);
+    });
+  }
+
+  function updateSiteAccountAvatar(user, storedProfile) {
     var avatar = document.getElementById('siteAccountAvatar');
     if (!avatar) return;
     if (!user) {
       avatar.hidden = true;
+      avatar.dataset.userId = '';
+      var photo = avatar.querySelector('[data-site-account-photo]');
+      var initialsNode = avatar.querySelector('[data-site-account-initials]');
+      if (photo) {
+        photo.dataset.photoPath = '';
+        photo.hidden = true;
+        photo.removeAttribute('src');
+      }
+      if (initialsNode) initialsNode.hidden = false;
       return;
     }
-    var profile = activeProfile && activeProfile.id === user.id
+    avatar.dataset.userId = user.id;
+    var profile = storedProfile || (activeProfile && activeProfile.id === user.id
       ? activeProfile
       : {
         id: user.id,
         email: user.email,
         display_name: user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)
-      };
+      });
     var name = profile.display_name || profile.email || 'Signed-in user';
     var initialsNode = avatar.querySelector('[data-site-account-initials]');
     var emailNode = avatar.querySelector('[data-site-account-email]');
+    var photoNode = avatar.querySelector('[data-site-account-photo]');
     if (initialsNode) initialsNode.textContent = initials(profile);
     if (emailNode) emailNode.textContent = profile.email || '';
+    loadProfilePhoto(profile.profile_photo_path, photoNode, initialsNode);
     avatar.setAttribute('aria-label', 'Open Client Portal for ' + name);
-    avatar.title = 'Client Portal · ' + name;
+    avatar.title = 'Client Portal profile · ' + name;
     avatar.hidden = false;
+  }
+
+  function refreshSiteAccountProfile(user) {
+    if (!client || !user) return;
+    client.from('client_profiles')
+      .select('id,email,display_name,profile_photo_path')
+      .eq('id', user.id)
+      .maybeSingle()
+      .then(function (response) {
+        if (response.error) throw response.error;
+        var avatar = document.getElementById('siteAccountAvatar');
+        if (!avatar || avatar.dataset.userId !== user.id) return;
+        if (response.data) updateSiteAccountAvatar(user, response.data);
+      })
+      .catch(function (error) {
+        console.error('The signed-in profile photo could not be loaded.', error);
+      });
   }
 
   function initializeSiteAccountAvatar() {
@@ -952,7 +1015,9 @@
       return authClient.auth.getSession();
     }).then(function (response) {
       if (response.error) throw response.error;
-      updateSiteAccountAvatar(response.data.session && response.data.session.user);
+      var user = response.data.session && response.data.session.user;
+      updateSiteAccountAvatar(user);
+      if (user) refreshSiteAccountProfile(user);
     }).catch(function (error) {
       console.error('The signed-in navigation account could not be loaded.', error);
     });
@@ -965,7 +1030,7 @@
       '<form class="client-desk-message-form" data-action="signin"><div class="field"><label class="client-desk-label" for="portalEmail">Email address</label><input id="portalEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>' +
       '<div class="field"><label class="client-desk-label" for="portalPassword">Password</label><input id="portalPassword" name="password" type="password" autocomplete="current-password" required></div>' +
       '<button class="btn" type="submit">Sign in</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form>' +
-      '<details class="client-desk-card"><summary><strong>New to the portal? Create an Account</strong></summary><form class="client-desk-message-form" data-action="signup">' +
+      '<details class="client-desk-card"><summary><strong>New to the portal? Create an Account</strong></summary><p>New accounts are reviewed by an admin before portal access is enabled.</p><form class="client-desk-message-form" data-action="signup">' +
       '<div class="field"><label class="client-desk-label" for="signupName">Your name</label><input id="signupName" name="name" type="text" autocomplete="name" maxlength="100" required></div>' +
       '<div class="field"><label class="client-desk-label" for="signupEmail">Email address</label><input id="signupEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>' +
       '<div class="field"><label class="client-desk-label" for="signupPassword">Create a password</label><input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>' +
@@ -1682,11 +1747,12 @@
   function filteredTeamProfiles() {
     var query = teamDirectoryState.query.trim().toLowerCase();
     return (relatedData.profiles || []).filter(function (profile) {
-      if (profile.role !== 'customer' && profile.role !== 'freelancer') return false;
+      if (['customer', 'freelancer', 'student'].indexOf(profile.role) === -1) return false;
       if (teamDirectoryState.role !== 'all' && profile.role !== teamDirectoryState.role) return false;
       return !query || ((profile.display_name || '') + ' ' + (profile.email || '') + ' ' + profile.role).toLowerCase().indexOf(query) !== -1;
     }).sort(function (left, right) {
-      return (left.role === right.role ? 0 : left.role === 'freelancer' ? -1 : 1)
+      var roleOrder = { freelancer: 0, customer: 1, student: 2 };
+      return (roleOrder[left.role] - roleOrder[right.role])
         || String(left.display_name || left.email).localeCompare(String(right.display_name || right.email));
     });
   }
@@ -1698,16 +1764,31 @@
     var start = (teamDirectoryState.page - 1) * portalListPageSize;
     var visible = profiles.slice(start, start + portalListPageSize);
     var forms = visible.map(function (profile) {
-      return '<form class="client-desk-account-role" data-action="freelancer-role"><div><strong>' + escapeHtml(profile.display_name || profile.email) + '</strong><span class="client-desk-footnote">' + escapeHtml(profile.email) + '</span></div><label class="client-desk-label" for="role-' + escapeHtml(profile.id) + '">Portal access</label><select id="role-' + escapeHtml(profile.id) + '" name="role"><option value="customer" ' + (profile.role === 'customer' ? 'selected' : '') + '>Client</option><option value="freelancer" ' + (profile.role === 'freelancer' ? 'selected' : '') + '>Staff</option></select><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><button class="btn ghost" type="submit">Save access</button></form>';
+      var roleForm = profile.role === 'student'
+        ? '<span class="client-desk-account-type">Student account</span>'
+        : '<form class="client-desk-account-role" data-action="freelancer-role"><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><label class="client-desk-label">Account type<select name="role"><option value="customer" ' + (profile.role === 'customer' ? 'selected' : '') + '>Client</option><option value="freelancer" ' + (profile.role === 'freelancer' ? 'selected' : '') + '>Staff</option></select></label><button class="btn ghost" type="submit">Save role</button></form>';
+      var accessEnabled = Boolean(profile.portal_access);
+      var accessAction = accessEnabled ? 'false' : 'true';
+      return '<article class="client-desk-account-record"><div class="client-desk-account-summary"><strong>' + escapeHtml(profile.display_name || profile.email) + '</strong><span class="client-desk-footnote">' + escapeHtml(profile.email) + '</span></div>' + roleForm + '<form class="client-desk-account-access" data-action="portal-access"><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><input name="enabled" type="hidden" value="' + accessAction + '"><div><strong>Portal access</strong><span class="client-desk-footnote">' + (accessEnabled ? 'Enabled' : 'Not enabled') + '</span></div><button class="btn ' + (accessEnabled ? 'ghost client-desk-danger' : '') + '" type="submit">' + (accessEnabled ? 'Revoke access' : 'Grant access') + '</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></article>';
     }).join('');
     if (!forms) forms = '<p class="client-desk-empty">No accounts match this search and filter.</p>';
     var range = profiles.length ? (start + 1) + '-' + Math.min(start + portalListPageSize, profiles.length) : '0';
-    return '<div class="client-desk-list-summary" role="status">Showing ' + range + ' of ' + profiles.length + ' matching accounts (' + (relatedData.profiles || []).filter(function (profile) { return profile.role === 'customer' || profile.role === 'freelancer'; }).length + ' total)</div>' + forms + renderListPagination(teamDirectoryState.page, pageCount, 'team-page', 'Team directory');
+    return '<div class="client-desk-list-summary" role="status">Showing ' + range + ' of ' + profiles.length + ' matching accounts (' + (relatedData.profiles || []).filter(function (profile) { return ['customer', 'freelancer', 'student'].indexOf(profile.role) !== -1; }).length + ' total)</div>' + forms + renderListPagination(teamDirectoryState.page, pageCount, 'team-page', 'Team directory');
   }
 
   function renderFreelancerAccounts() {
     if (activeProfile.role !== 'owner') return '';
-    return '<section class="client-desk-card" id="clientDeskTeam" data-portal-section="team"><h3>Staff and Client Access</h3><p class="client-desk-footnote">Search accounts or filter by role. Staff can view only projects assigned to them.</p><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div class="client-desk-filter-panel client-desk-team-filter"><div class="field"><label class="client-desk-label" for="teamRoleFilter">Account type</label><select id="teamRoleFilter" data-team-filter="role"><option value="all">All accounts</option><option value="freelancer"' + (teamDirectoryState.role === 'freelancer' ? ' selected' : '') + '>Staff only</option><option value="customer"' + (teamDirectoryState.role === 'customer' ? ' selected' : '') + '>Clients only</option></select></div><button class="btn ghost" type="button" data-action="reset-team-filters">Reset filters</button></div><div id="clientDeskTeamResults">' + renderTeamDirectoryResults() + '</div></section>';
+    return '<section class="client-desk-card" id="clientDeskTeam" data-portal-section="team"><h3>Account Access</h3><p class="client-desk-footnote">New client and student accounts need approval. Grant or revoke portal access here; staff can view only projects assigned to them.</p><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div class="client-desk-filter-panel client-desk-team-filter"><div class="field"><label class="client-desk-label" for="teamRoleFilter">Account type</label><select id="teamRoleFilter" data-team-filter="role"><option value="all">All accounts</option><option value="freelancer"' + (teamDirectoryState.role === 'freelancer' ? ' selected' : '') + '>Staff</option><option value="customer"' + (teamDirectoryState.role === 'customer' ? ' selected' : '') + '>Clients</option><option value="student"' + (teamDirectoryState.role === 'student' ? ' selected' : '') + '>Students</option></select></div><button class="btn ghost" type="button" data-action="reset-team-filters">Reset filters</button></div><div id="clientDeskTeamResults">' + renderTeamDirectoryResults() + '</div></section>';
+  }
+
+  function renderProfileEditor() {
+    var displayName = activeProfile.display_name || '';
+    return '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Your account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.email) + '</p></div></div>' +
+      '<section class="client-desk-card client-desk-profile-card"><h3>Your details</h3><p class="client-desk-footnote">Your name, short bio, and photo appear with your account.</p>' +
+      '<form class="client-desk-message-form client-desk-profile-form" data-action="profile"><div class="client-desk-profile-photo-row"><div class="client-desk-profile-photo-preview"><img data-profile-photo alt="Your profile photo" hidden><span data-profile-photo-initials aria-hidden="true">' + escapeHtml(initials(activeProfile)) + '</span></div><div class="field"><label class="client-desk-label" for="profilePhoto">Profile photo</label><input id="profilePhoto" data-profile-photo-input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="client-desk-footnote">Choose a JPEG, PNG, or WebP image up to 5 MB.</small></div></div>' +
+      '<div class="field"><label class="client-desk-label" for="profileDisplayName">Name</label><input id="profileDisplayName" name="display_name" type="text" autocomplete="name" maxlength="100" required value="' + escapeHtml(displayName) + '"></div>' +
+      '<div class="field"><label class="client-desk-label" for="profileBio">Short bio</label><textarea id="profileBio" name="bio" maxlength="500" rows="4" placeholder="A few words about you (optional)">' + escapeHtml(activeProfile.bio || '') + '</textarea></div>' +
+      '<button class="btn" type="submit">Save profile</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></section>';
   }
 
   function renderAccountDeletion() {
@@ -1720,6 +1801,11 @@
   function renderPendingDeletion() {
     renderShell('<div class="client-desk-notice"><div><strong>Account Removal in Progress</strong><p>Your profile has been anonymized and portal access is disabled. Finish removing the sign-in below. If the operation continues to fail, contact FixerCtrl for assistance.</p>' +
       '<form class="client-desk-message-form" data-action="delete-profile"><div class="field"><label class="client-desk-label" for="finishDeletionPassword">Confirm with your current password</label><input id="finishDeletionPassword" name="password" type="password" autocomplete="current-password" required></div><label class="client-desk-checkline"><input type="checkbox" name="confirm" required><span>Continue removing this sign-in.</span></label><button class="btn ghost client-desk-danger" type="submit">Finish account deletion</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></div></div>', activeProfile);
+  }
+
+  function renderPortalAccessPending() {
+    var title = activeProfile.role === 'student' ? 'Student access is awaiting approval' : 'Portal access is not enabled';
+    renderShell('<section class="client-desk-access-pending"><p class="client-desk-kicker">Account approval</p><h2>' + title + '</h2><p>Your account is signed in, but an admin needs to enable your portal access before you can open workspace pages.</p><p>If you think this is a mistake, contact FixerCtrl for help.</p><div class="client-desk-access-actions"><a class="btn ghost" href="#/contact">Contact support</a><button class="btn" type="button" data-action="signout">Sign out</button></div></section>', null);
   }
 
   function renderPaymentSettings() {
@@ -1810,13 +1896,63 @@
     progressChannel = null;
   }
 
+  function subscribeProfileAccessUpdates() {
+    if (!client || !activeProfile) return;
+    if (profileAccessChannel && profileAccessUserId === activeProfile.id) return;
+    if (profileAccessChannel) client.removeChannel(profileAccessChannel);
+    profileAccessChannel = client.channel('client-profile-access-' + activeProfile.id)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'client_profiles',
+        filter: 'id=eq.' + activeProfile.id
+      }, function (payload) {
+        if (!activeProfile || payload.new.id !== activeProfile.id) return;
+        var hadAccess = activeProfile.portal_access === true;
+        var previousRole = activeProfile.role;
+        activeProfile = Object.assign({}, activeProfile, payload.new);
+        updateSiteAccountAvatar({ id: activeProfile.id, email: activeProfile.email }, activeProfile);
+        if (activeProfile.portal_access === false) {
+          unsubscribeProgressUpdates();
+          projectCache = [];
+          relatedData = {};
+          renderPortalAccessPending();
+        } else if ((!hadAccess || previousRole !== activeProfile.role) && activeProfile.portal_access === true) {
+          client.auth.getSession().then(function (response) {
+            if (response.error) throw response.error;
+            onSession(response.data.session);
+          }).catch(function (error) {
+            setStatus(error.message || 'Your updated access could not be loaded. Refresh and try again.', true);
+          });
+        }
+      })
+      .subscribe(function (status) {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Live portal access updates are temporarily unavailable.');
+        }
+      });
+    profileAccessUserId = activeProfile.id;
+  }
+
+  function unsubscribeProfileAccessUpdates() {
+    if (client && profileAccessChannel) client.removeChannel(profileAccessChannel);
+    profileAccessChannel = null;
+    profileAccessUserId = '';
+  }
+
   async function loadWorkspace() {
-    var profileResult = await client.from('client_profiles').select('id,display_name,role').eq('id', activeProfile.id).single();
+    var profileResult = await client.from('client_profiles').select('id,email,display_name,role,portal_access,bio,profile_photo_path').eq('id', activeProfile.id).single();
     if (profileResult.error) throw profileResult.error;
-    activeProfile = Object.assign({}, profileResult.data, { email: activeProfile.email });
-    updateSiteAccountAvatar({ id: activeProfile.id, email: activeProfile.email });
+    activeProfile = Object.assign({}, profileResult.data, { email: activeProfile.email || profileResult.data.email });
+    updateSiteAccountAvatar({ id: activeProfile.id, email: activeProfile.email }, activeProfile);
     if (activeProfile.role === 'deleted') {
       renderPendingDeletion();
+      return;
+    }
+    if (!activeProfile.portal_access) {
+      projectCache = [];
+      relatedData = {};
+      renderPortalAccessPending();
       return;
     }
     if (activeProfile.role === 'student') {
@@ -1872,7 +2008,7 @@
       }));
     }
     if (activeProfile.role === 'owner') {
-      var profiles = await client.from('client_profiles').select('id,email,display_name,role,created_at');
+      var profiles = await client.from('client_profiles').select('id,email,display_name,role,portal_access,created_at');
       if (profiles.error) throw profiles.error;
       relatedData.profiles = profiles.data || [];
       relatedData.freelancers = relatedData.profiles.filter(function (profile) { return profile.role === 'freelancer'; });
@@ -3039,7 +3175,7 @@
     else if (student && currentPortalPage === 'practice') pageContent = renderPractice();
     else if (student && currentPortalPage === 'resources') pageContent = renderResources();
     else if (student && currentPortalPage === 'progress') pageContent = renderStudentProgress();
-    else if (student && currentPortalPage === 'profile') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Student account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.display_name || activeProfile.email) + ' / ' + escapeHtml(activeProfile.email) + '</p></div></div><section class="client-desk-card"><h3>Free Student Access</h3><p>Your CompTIA Network+ practice environment is free during the launch period.</p><p class="client-desk-footnote">Exam fees and official CompTIA vouchers are not included and must be purchased separately.</p></section>';
+    else if (student && currentPortalPage === 'profile') pageContent = renderProfileEditor() + '<section class="client-desk-card"><h3>Free Student Access</h3><p>Your CompTIA Network+ practice environment is free during the launch period.</p><p class="client-desk-footnote">Exam fees and official CompTIA vouchers are not included and must be purchased separately.</p></section>';
     if (currentPortalPage === 'tasks' && owner) pageContent = renderOwnerTaskQueue();
     else if (currentPortalPage === 'projects' || currentPortalPage === 'tasks') pageContent = projectPageContent;
     else if (currentPortalPage === 'services' && activeProfile.role === 'customer') pageContent = renderServiceStore();
@@ -3058,9 +3194,16 @@
     else if (currentPortalPage === 'documents') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Shared files</p><h2>Documents</h2><p class="client-desk-footnote">Files shared on your projects.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderFiles(project) + '</article>'; }).join('') || '<p class="client-desk-empty">No project documents are available yet.</p>';
     else if (currentPortalPage === 'messages' && !owner && !freelancer) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Project conversations</p><h2>Messages</h2><p class="client-desk-footnote">Messages are kept with the project they relate to.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderMessages(project) + '</article>'; }).join('') || '<p class="client-desk-empty">Project messages will appear here when available.</p>';
     else if (currentPortalPage === 'billing' && !owner && !freelancer) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Payment clarity</p><h2>Invoices &amp; Payments</h2><p class="client-desk-footnote">Review approved quotes, payment dates, and invoice status.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderQuotes(project) + renderInvoices(project) + '</article>'; }).join('') || '<p class="client-desk-empty">Quotes and invoices will appear here.</p>';
-    else if (currentPortalPage === 'profile' && !student) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Account</p><h2>Profile</h2><p class="client-desk-footnote">' + escapeHtml(activeProfile.display_name || activeProfile.email) + ' / ' + escapeHtml(activeProfile.email) + '</p></div></div>' + renderDashboardCustomization() + roleGuidance + clientTools;
+    else if (currentPortalPage === 'profile' && !student) pageContent = renderProfileEditor() + renderDashboardCustomization() + roleGuidance + clientTools;
     var content = '<div id="clientDeskHome" class="client-desk-workspace"><div class="client-desk-main">' + pageContent + '</div></div>';
     renderShell(content, activeProfile);
+    if (currentPortalPage === 'profile') {
+      loadProfilePhoto(
+        activeProfile.profile_photo_path,
+        portalRoot.querySelector('[data-profile-photo]'),
+        portalRoot.querySelector('[data-profile-photo-initials]')
+      );
+    }
     if (student && currentPortalPage === 'course') applyStudentCourseFilters();
     applyDashboardPreferences();
     openProjectIds.forEach(function (projectId) {
@@ -3234,6 +3377,77 @@
     if (result.error) throw result.error;
     await loadWorkspace();
     setStatus('Account access saved.', false);
+  }
+
+  async function submitPortalAccess(form) {
+    if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+    var data = new FormData(form);
+    var enabled = String(data.get('enabled'));
+    if (enabled !== 'true' && enabled !== 'false') throw new Error('Choose a valid portal access setting.');
+    var result = await client.rpc('owner_set_portal_access', {
+      p_user_id: data.get('user_id'),
+      p_enabled: enabled === 'true'
+    });
+    if (result.error) throw result.error;
+    await loadWorkspace();
+    setStatus(enabled === 'true' ? 'Portal access granted.' : 'Portal access revoked.', false);
+  }
+
+  async function submitProfile(form) {
+    if (!activeProfile || !activeProfile.portal_access) throw new Error('Active portal access is required.');
+    var data = new FormData(form);
+    var displayName = String(data.get('display_name') || '').trim();
+    var bio = String(data.get('bio') || '').trim();
+    if (!displayName || displayName.length > 100) throw new Error('Enter a name between 1 and 100 characters.');
+    if (bio.length > 500) throw new Error('Your bio must be 500 characters or fewer.');
+
+    var photo = data.get('photo');
+    var hasPhoto = photo instanceof File && photo.size > 0;
+    var oldPhotoPath = activeProfile.profile_photo_path || null;
+    var newPhotoPath = oldPhotoPath;
+    var uploadedPath = '';
+    if (hasPhoto) {
+      var extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+      if (!extensions[photo.type]) throw new Error('Choose a JPEG, PNG, or WebP image.');
+      if (photo.size > 5 * 1024 * 1024) throw new Error('Choose an image that is 5 MB or smaller.');
+      if (!window.crypto || typeof window.crypto.randomUUID !== 'function') throw new Error('Secure photo uploads are unavailable in this browser.');
+      uploadedPath = activeProfile.id + '/' + window.crypto.randomUUID() + '.' + extensions[photo.type];
+      var uploaded = await client.storage.from('client-profile-photos').upload(uploadedPath, photo, {
+        cacheControl: '3600',
+        contentType: photo.type,
+        upsert: false
+      });
+      if (uploaded.error) throw uploaded.error;
+      newPhotoPath = uploadedPath;
+    }
+
+    try {
+      var update = await client.from('client_profiles').update({
+        display_name: displayName,
+        bio: bio,
+        profile_photo_path: newPhotoPath
+      }).eq('id', activeProfile.id).select('id').single();
+      if (update.error) throw update.error;
+    } catch (error) {
+      if (uploadedPath) {
+        var rollback = await client.storage.from('client-profile-photos').remove([uploadedPath]);
+        if (rollback.error) console.error('The unused profile photo could not be removed.', rollback.error);
+      }
+      throw error;
+    }
+
+    var photoCleanupError = null;
+    if (uploadedPath && oldPhotoPath) {
+      var removed = await client.storage.from('client-profile-photos').remove([oldPhotoPath]);
+      if (removed.error) photoCleanupError = removed.error;
+    }
+    var preview = form.querySelector('[data-profile-photo]');
+    var previewUrl = preview && preview.dataset.previewUrl;
+    await loadWorkspace();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setStatus(photoCleanupError
+      ? 'Profile saved, but the previous photo could not be removed.'
+      : 'Profile saved.', Boolean(photoCleanupError));
   }
 
   async function submitProjectTeam(form) {
@@ -4303,11 +4517,11 @@
           form.reset();
           var createdRole = String(signupData.get('portal_role') || 'customer');
           setStatus(createdRole === 'student'
-            ? 'Student account created. Your learning workspace is ready.'
-            : 'Client account created. Your portal is ready.', false, form);
+            ? 'Student account created. Portal access will be available after admin approval.'
+            : 'Client account created. Portal access will be available after admin approval.', false, form);
         } else {
           form.reset();
-          setStatus('Account request received. Check your email to confirm your address, then sign in.', false, form);
+          setStatus('Account request received. Check your email to confirm your address, then sign in. An admin must approve portal access.', false, form);
         }
       } else if (action === 'practice-quiz') {
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
@@ -4325,6 +4539,8 @@
       else if (action === 'checklist-add') await submitChecklistItem(form);
       else if (action === 'payment-settings') await submitPaymentSettings(form);
       else if (action === 'freelancer-role') await submitFreelancerRole(form);
+      else if (action === 'portal-access') await submitPortalAccess(form);
+      else if (action === 'profile') await submitProfile(form);
       else if (action === 'team') await submitProjectTeam(form);
       else if (action === 'team-message') await submitTeamMessage(form);
       else if (action === 'announcement') await submitAnnouncement(form);
@@ -4369,6 +4585,43 @@
   }
 
   async function handleChange(event) {
+    var profilePhotoInput = event.target.closest('[data-profile-photo-input]');
+    if (profilePhotoInput) {
+      var photoForm = profilePhotoInput.closest('form[data-action="profile"]');
+      var photoPreview = photoForm && photoForm.querySelector('[data-profile-photo]');
+      var initialsPreview = photoForm && photoForm.querySelector('[data-profile-photo-initials]');
+      var selectedPhoto = profilePhotoInput.files && profilePhotoInput.files[0];
+      if (!photoForm || !photoPreview) return;
+      if (!selectedPhoto) {
+        if (photoPreview.dataset.previewUrl) URL.revokeObjectURL(photoPreview.dataset.previewUrl);
+        delete photoPreview.dataset.previewUrl;
+        loadProfilePhoto(activeProfile.profile_photo_path, photoPreview, initialsPreview);
+        return;
+      }
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(selectedPhoto.type) || selectedPhoto.size > 5 * 1024 * 1024) {
+        profilePhotoInput.value = '';
+        if (photoPreview.dataset.previewUrl) URL.revokeObjectURL(photoPreview.dataset.previewUrl);
+        delete photoPreview.dataset.previewUrl;
+        loadProfilePhoto(activeProfile.profile_photo_path, photoPreview, initialsPreview);
+        setStatus('Choose a JPEG, PNG, or WebP image that is 5 MB or smaller.', true, photoForm);
+        return;
+      }
+      if (photoPreview.dataset.previewUrl) URL.revokeObjectURL(photoPreview.dataset.previewUrl);
+      var previewUrl = URL.createObjectURL(selectedPhoto);
+      photoPreview.dataset.previewUrl = previewUrl;
+      photoPreview.onload = function () {
+        photoPreview.hidden = false;
+        if (initialsPreview) initialsPreview.hidden = true;
+      };
+      photoPreview.onerror = function () {
+        photoPreview.hidden = true;
+        if (initialsPreview) initialsPreview.hidden = false;
+        setStatus('The selected photo preview could not be displayed.', true, photoForm);
+      };
+      photoPreview.src = previewUrl;
+      setStatus('', false, photoForm);
+      return;
+    }
     var explorerSpeed = event.target.closest('[data-action="explorer-speed"]');
     if (explorerSpeed) {
       if (activeProfile.role !== 'student') throw new Error('Student access is required.');
@@ -4446,6 +4699,7 @@
   async function onSession(session) {
     if (!session) {
       unsubscribeProgressUpdates();
+      unsubscribeProfileAccessUpdates();
       activeProfile = null;
       serviceCart = [];
       currentPortalPage = 'dashboard';
@@ -4461,11 +4715,16 @@
       return;
     }
     activeProfile = { id: session.user.id, email: session.user.email };
+    subscribeProfileAccessUpdates();
     loadPortalPreferences(activeProfile.id);
     try {
       await loadWorkspace();
-      subscribeProgressUpdates();
+      if (activeProfile && activeProfile.portal_access) subscribeProgressUpdates();
     } catch (error) {
+      if (activeProfile && activeProfile.portal_access === false) {
+        renderPortalAccessPending();
+        return;
+      }
       renderShell('<div class="client-desk-notice"><div><strong>Workspace could not load</strong><p>' + escapeHtml(error.message || 'Please refresh and try again.') + '</p></div></div>', activeProfile);
     }
   }
