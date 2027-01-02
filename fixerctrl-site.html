@@ -642,7 +642,11 @@
   html[data-theme="light"] .site-header .main-nav { background: #141414; border-bottom-color: #303030; }
   html[data-theme="light"] .site-header .main-nav a { color: #F2F2F2; }
   html[data-theme="light"] .site-header .icon-btn { border-color: #303030; background: #141414; color: #F2F2F2; }
-  html[data-theme="light"] .hero-carousel-controls { border-color: var(--line); background: color-mix(in srgb, var(--surface) 96%, transparent); }
+  html[data-theme="light"] .hero-carousel-controls { border-color: color-mix(in srgb, #0969DA 42%, var(--line)); background: color-mix(in srgb, #0969DA 8%, var(--surface)); box-shadow: 0 2px 8px rgba(9, 105, 218, .12); }
+  html[data-theme="light"] .hero-carousel-btn,
+  html[data-theme="light"] .hero-carousel-dot { border-color: rgba(9, 105, 218, .2); background-color: rgba(9, 105, 218, .05); color: #064CA8; }
+  html[data-theme="light"] .hero-carousel-dot[aria-current="true"] { border-color: #0969DA; background-color: rgba(9, 105, 218, .14); color: #064CA8; }
+  html[data-theme="light"] .hero-carousel-dot[aria-current="true"]::before { border-color: #0969DA; background: #0969DA; }
   html[data-theme="light"] .page-banner { border-color: var(--line); background: var(--surface); }
   html[data-theme="light"] .page-banner-copy {
     --fg: #F2F2F2;
