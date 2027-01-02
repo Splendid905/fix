@@ -66,6 +66,9 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2rem;
+  --layout-gap: clamp(.85rem, 1.5vw, 1.25rem);
+  --card-padding: clamp(1rem, 2vw, 1.5rem);
+  --section-space: clamp(2.5rem, 5vw, 4rem);
 }
 
 html[data-theme="light"] {
