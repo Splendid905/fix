@@ -292,6 +292,23 @@
     return navigation.map(function (item) { return renderPortalNavItem(item); }).join('');
   }
 
+  function renderTeamChatAvatar(profile, fallback) {
+    var label = profile && (profile.display_name || profile.email) ? initials(profile) : fallback || 'FC';
+    var photo = profile && profile.profile_photo_path
+      ? '<img class="client-desk-chat-avatar-photo" data-team-chat-avatar data-photo-path="' + escapeHtml(profile.profile_photo_path) + '" alt="" hidden>'
+      : '';
+    return '<span class="client-desk-chat-avatar" aria-hidden="true">' + photo + '<span>' + escapeHtml(label) + '</span></span>';
+  }
+
+  function loadTeamCommunicationAvatars() {
+    var photoRequests = Object.create(null);
+    Array.prototype.forEach.call(portalRoot.querySelectorAll('[data-team-chat-avatar]'), function (image) {
+      var path = image.dataset.photoPath;
+      if (!photoRequests[path]) photoRequests[path] = client.storage.from('client-profile-photos').createSignedUrl(path, 3600);
+      loadProfilePhoto(path, image, image.nextElementSibling, photoRequests[path]);
+    });
+  }
+
   function renderTeamCommunication() {
     if (activeProfile.role !== 'owner' && activeProfile.role !== 'freelancer') return '';
     var directory = relatedData.teamDirectory || [];
@@ -312,7 +329,8 @@
         var separator = day === previousDay ? '' : '<li class="client-desk-chat-date"><span>' + escapeHtml(dateLabel(message.created_at)) + '</span></li>';
         previousDay = day;
         var own = message.author_id === activeProfile.id;
-        var initialsText = String(message.author_display_name || 'TM').trim().split(/\s+/).slice(0, 2).map(function (part) { return part.charAt(0).toUpperCase(); }).join('');
+        var messageAuthor = own ? activeProfile : directory.find(function (entry) { return entry.id === message.author_id; });
+        if (!messageAuthor) messageAuthor = { display_name: message.author_display_name };
         var attachments = (relatedData.teamAttachments || []).filter(function (attachment) { return attachment.message_id === message.id; });
         var attachmentMarkup = attachments.map(function (attachment) {
           var preview = attachment.content_type && attachment.content_type.indexOf('image/') === 0 && attachment.signed_url
@@ -320,7 +338,7 @@
             : '';
           return '<a class="client-desk-chat-attachment" href="' + escapeHtml(attachment.signed_url || '#') + '" target="_blank" rel="noopener noreferrer">' + preview + '<span>' + escapeHtml(attachment.file_name) + '</span></a><small class="client-desk-attachment-expiry">Available until ' + escapeHtml(dateLabel(attachment.expires_at)) + '</small>';
         }).join('');
-        return separator + '<li class="client-desk-chat-message' + (own ? ' is-own' : '') + '" id="teamMessage-' + escapeHtml(message.id) + '"><span class="client-desk-chat-avatar" aria-hidden="true">' + escapeHtml(initialsText || 'TM') + '</span><div class="client-desk-chat-bubble"><div class="client-desk-chat-meta"><strong>' + escapeHtml(own ? 'You' : message.author_display_name || 'Team member') + '</strong><time datetime="' + escapeHtml(message.created_at) + '">' + escapeHtml(new Intl.DateTimeFormat('en-ZA', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(message.created_at))) + '</time></div>' + (message.body ? '<p>' + escapeHtml(message.body) + '</p>' : '') + (attachmentMarkup ? '<div class="client-desk-chat-attachments">' + attachmentMarkup + '</div>' : '') + '</div></li>';
+        return separator + '<li class="client-desk-chat-message' + (own ? ' is-own' : '') + '" id="teamMessage-' + escapeHtml(message.id) + '">' + renderTeamChatAvatar(messageAuthor, 'TM') + '<div class="client-desk-chat-bubble"><div class="client-desk-chat-meta"><strong>' + escapeHtml(own ? 'You' : message.author_display_name || 'Team member') + '</strong><time datetime="' + escapeHtml(message.created_at) + '">' + escapeHtml(new Intl.DateTimeFormat('en-ZA', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(message.created_at))) + '</time></div>' + (message.body ? '<p>' + escapeHtml(message.body) + '</p>' : '') + (attachmentMarkup ? '<div class="client-desk-chat-attachments">' + attachmentMarkup + '</div>' : '') + '</div></li>';
       }).join('');
     } else {
       chatItems = '<li class="client-desk-chat-empty">No messages here yet. Start the conversation with a clear update or question.</li>';
@@ -329,10 +347,10 @@
       id: 'group',
       name: 'General',
       description: 'Staff group',
-      avatar: 'FC',
+      avatar: renderTeamChatAvatar(null, 'FC'),
       isGroup: true
     }].concat(directory.map(function (entry) {
-      return { id: entry.id, name: entry.display_name || entry.email, description: 'Direct message', avatar: initials(entry), isGroup: false };
+      return { id: entry.id, name: entry.display_name || entry.email, description: 'Direct message', avatar: renderTeamChatAvatar(entry, 'FC'), isGroup: false };
     }));
     var visibleConversations = conversationRows.filter(function (entry) {
       var matchesTab = selectedTeamChatTab === 'all'
@@ -349,7 +367,7 @@
       });
       var latest = thread[thread.length - 1];
       var preview = latest ? (latest.body || 'Attachment') : entry.description;
-      return '<button type="button" class="client-desk-conversation' + (entry.id === conversation ? ' is-selected' : '') + '" data-action="select-conversation" data-conversation="' + escapeHtml(entry.id) + '" aria-current="' + (entry.id === conversation ? 'true' : 'false') + '"><span class="client-desk-chat-avatar" aria-hidden="true">' + escapeHtml(entry.avatar) + '</span><span><strong>' + escapeHtml(entry.name) + '</strong><small>' + escapeHtml(preview) + '</small></span><time>' + (latest ? escapeHtml(new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(latest.created_at))) : '') + '</time></button>';
+      return '<button type="button" class="client-desk-conversation' + (entry.id === conversation ? ' is-selected' : '') + '" data-action="select-conversation" data-conversation="' + escapeHtml(entry.id) + '" aria-current="' + (entry.id === conversation ? 'true' : 'false') + '">' + entry.avatar + '<span><strong>' + escapeHtml(entry.name) + '</strong><small>' + escapeHtml(preview) + '</small></span><time>' + (latest ? escapeHtml(new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(latest.created_at))) : '') + '</time></button>';
     }).join('') + '<p class="client-desk-chat-empty" data-team-chat-empty' + (visibleConversations.length ? ' hidden' : '') + '>No conversations match your search.</p>';
     var mentionPicker = conversation === 'group' && directory.length
       ? '<div class="client-desk-mention-picker"><label class="client-desk-label" for="teamMentionSelect">Tag a teammate</label><div><select id="teamMentionSelect" data-mention-select><option value="">Select a teammate</option>' + directory.map(function (entry) {
@@ -359,7 +377,7 @@
     var title = person ? person.display_name || person.email : 'General';
     var draft = pendingTeamMessageDraft;
     pendingTeamMessageDraft = '';
-    return '<section class="client-desk-team-communication" id="clientDeskTeamCommunication" data-portal-section="teamCommunication"><div class="client-desk-chat-layout' + (teamChatMobileOpen ? ' is-mobile-open' : '') + '"><aside class="client-desk-chat-sidebar"><div class="client-desk-chat-list-heading"><h2>Messages</h2><button class="btn ghost" type="button" data-action="new-chat">New Chat</button></div><label class="client-desk-chat-search"><span class="sr-only">Search conversations</span><input type="search" data-team-chat-search value="' + escapeHtml(teamChatSearch) + '" placeholder="Search conversations"></label><div class="client-desk-chat-filters" role="group" aria-label="Filter conversations">' + ['all', 'groups', 'direct'].map(function (tab) { return '<button type="button" data-action="chat-filter" data-filter="' + tab + '" aria-pressed="' + (selectedTeamChatTab === tab) + '">' + (tab === 'all' ? 'All' : tab === 'groups' ? 'Groups' : 'Direct') + '</button>'; }).join('') + '</div><div class="client-desk-chat-conversations">' + conversations + '</div></aside><div class="client-desk-chat-main"><header><button class="client-desk-chat-back" type="button" data-action="chat-back" aria-label="Back to conversations">←</button><div class="client-desk-chat-avatar" aria-hidden="true">' + (person ? escapeHtml(initials(person)) : 'FC') + '</div><div><h2>' + escapeHtml(title) + '</h2><p>' + (person ? 'Direct message' : 'Staff group conversation') + '</p></div></header><ol class="client-desk-team-message-list" aria-live="polite">' + chatItems + '</ol><form class="client-desk-message-form client-desk-chat-compose" data-action="team-message" data-recipient="' + (person ? escapeHtml(person.id) : '') + '"><div class="client-desk-chat-compose-row"><textarea id="teamMessage" name="body" maxlength="4000" placeholder="Write a message..." rows="1">' + escapeHtml(draft) + '</textarea><button class="btn" type="submit">Send</button></div><details class="client-desk-chat-more"><summary>Attach file or mention</summary>' + mentionPicker + '<label class="client-desk-label" for="teamAttachment">Attachment (removed after 30 days)</label><input id="teamAttachment" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><p class="client-desk-footnote">Only tagged teammates receive a group-message notification.</p></details><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></div></div></section>';
+    return '<section class="client-desk-team-communication" id="clientDeskTeamCommunication" data-portal-section="teamCommunication"><div class="client-desk-chat-layout' + (teamChatMobileOpen ? ' is-mobile-open' : '') + '"><aside class="client-desk-chat-sidebar"><div class="client-desk-chat-list-heading"><h2>Messages</h2><button class="btn ghost" type="button" data-action="new-chat">New Chat</button></div><label class="client-desk-chat-search"><span class="sr-only">Search conversations</span><input type="search" data-team-chat-search value="' + escapeHtml(teamChatSearch) + '" placeholder="Search conversations"></label><div class="client-desk-chat-filters" role="group" aria-label="Filter conversations">' + ['all', 'groups', 'direct'].map(function (tab) { return '<button type="button" data-action="chat-filter" data-filter="' + tab + '" aria-pressed="' + (selectedTeamChatTab === tab) + '">' + (tab === 'all' ? 'All' : tab === 'groups' ? 'Groups' : 'Direct') + '</button>'; }).join('') + '</div><div class="client-desk-chat-conversations">' + conversations + '</div></aside><div class="client-desk-chat-main"><header><button class="client-desk-chat-back" type="button" data-action="chat-back" aria-label="Back to conversations">←</button>' + renderTeamChatAvatar(person, 'FC') + '<div><h2>' + escapeHtml(title) + '</h2><p>' + (person ? 'Direct message' : 'Staff group conversation') + '</p></div></header><ol class="client-desk-team-message-list" aria-live="polite">' + chatItems + '</ol><form class="client-desk-message-form client-desk-chat-compose" data-action="team-message" data-recipient="' + (person ? escapeHtml(person.id) : '') + '"><div class="client-desk-chat-compose-row"><textarea id="teamMessage" name="body" maxlength="4000" placeholder="Write a message..." rows="1">' + escapeHtml(draft) + '</textarea><button class="btn" type="submit">Send</button></div><details class="client-desk-chat-more"><summary>Attach file or mention</summary>' + mentionPicker + '<label class="client-desk-label" for="teamAttachment">Attachment (removed after 30 days)</label><input id="teamAttachment" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><p class="client-desk-footnote">Only tagged teammates receive a group-message notification.</p></details><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></div></div></section>';
   }
 
   function portalPageTitle(page) {
@@ -910,14 +928,14 @@
     return clientInitialization;
   }
 
-  function loadProfilePhoto(path, imageNode, fallbackNode) {
+  function loadProfilePhoto(path, imageNode, fallbackNode, signedUrlRequest) {
     if (!imageNode) return;
     imageNode.dataset.photoPath = path || '';
     imageNode.hidden = true;
     imageNode.removeAttribute('src');
     if (fallbackNode) fallbackNode.hidden = false;
     if (!path || !client) return;
-    client.storage.from('client-profile-photos').createSignedUrl(path, 3600).then(function (response) {
+    (signedUrlRequest || client.storage.from('client-profile-photos').createSignedUrl(path, 3600)).then(function (response) {
       if (response.error) throw response.error;
       if (imageNode.dataset.photoPath !== path) return;
       imageNode.onload = function () {
@@ -3197,6 +3215,7 @@
     else if (currentPortalPage === 'profile' && !student) pageContent = renderProfileEditor() + renderDashboardCustomization() + roleGuidance + clientTools;
     var content = '<div id="clientDeskHome" class="client-desk-workspace"><div class="client-desk-main">' + pageContent + '</div></div>';
     renderShell(content, activeProfile);
+    if (currentPortalPage === 'communication') loadTeamCommunicationAvatars();
     if (currentPortalPage === 'profile') {
       loadProfilePhoto(
         activeProfile.profile_photo_path,
