@@ -8,6 +8,8 @@
   var progressChannel = null;
   var profileAccessChannel = null;
   var profileAccessUserId = '';
+  var profileAccessRefreshTimer = null;
+  var staffAgreementExpiryTimer = null;
   var progressRefreshTimer = null;
   var announcementRefreshTimer = null;
   var currentPortalSection = 'Dashboard';
@@ -237,6 +239,7 @@
       { label: 'Task Queue', icon: 'tasks', page: 'tasks', mobileGroup: 'Work', mobileDescription: 'Track tasks, owners, and deadlines.' },
       { label: 'Clients', icon: 'team', page: 'clients', mobileGroup: 'People', mobileDescription: 'View client accounts and project access.' },
       { label: 'Team Management', icon: 'team', page: 'team', mobileGroup: 'People', mobileDescription: 'Manage staff accounts and assignments.' },
+      { label: 'Documents', icon: 'files', page: 'documents', mobileGroup: 'People', mobileDescription: 'Review private Staff documents and project files.' },
       { label: 'Team Communication', icon: 'messages', page: 'communication', mobilePrimary: true },
       { label: 'Announcements', icon: 'bell', page: 'announcements', mobileGroup: 'People', mobileDescription: 'Publish updates for portal users.' },
       { label: 'Calendar', icon: 'calendar', page: 'calendar', mobileGroup: 'Work', mobileDescription: 'See upcoming work and deadlines.' },
@@ -285,7 +288,11 @@
     var description = includeDescription && item.mobileDescription
       ? '<small class="client-desk-nav-description">' + escapeHtml(item.mobileDescription) + '</small>'
       : '';
-    return '<a class="client-desk-nav-link' + primaryClass + '" aria-label="' + escapeHtml(item.label) + '" title="' + escapeHtml(item.label) + '" ' + attributes + current + '>' + portalIcon(item.icon) + '<span>' + escapeHtml(item.label) + '</span>' + description + '</a>';
+    var agreementBadge = item.page === 'documents' && activeProfile && activeProfile.role === 'freelancer' && hasPendingStaffAgreementSignature()
+      ? '<small class="client-desk-nav-badge">Action needed</small>'
+      : '';
+    var accessibleLabel = agreementBadge ? item.label + ', Staff agreement awaiting signature' : item.label;
+    return '<a class="client-desk-nav-link' + primaryClass + '" aria-label="' + escapeHtml(accessibleLabel) + '" title="' + escapeHtml(accessibleLabel) + '" ' + attributes + current + '>' + portalIcon(item.icon) + '<span>' + escapeHtml(item.label) + agreementBadge + '</span>' + description + '</a>';
   }
 
   function renderNavigationLinks(navigation) {
@@ -300,7 +307,7 @@
     return '<span class="client-desk-chat-avatar" aria-hidden="true">' + photo + '<span>' + escapeHtml(label) + '</span></span>';
   }
 
-  function loadTeamCommunicationAvatars() {
+  function loadPortalAvatars() {
     var photoRequests = Object.create(null);
     Array.prototype.forEach.call(portalRoot.querySelectorAll('[data-team-chat-avatar]'), function (image) {
       var path = image.dataset.photoPath;
@@ -410,12 +417,40 @@
 
   function portalPageAllowed(page, role) {
     var allowed = {
-      owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings', 'profile'],
+      owner: ['dashboard', 'projects', 'tasks', 'clients', 'team', 'documents', 'communication', 'announcements', 'calendar', 'analytics', 'finance', 'settings', 'profile'],
       freelancer: ['dashboard', 'tasks', 'performance', 'documents', 'communication', 'calendar', 'profile'],
       customer: ['dashboard', 'services', 'projects', 'documents', 'messages', 'billing', 'profile'],
       student: ['dashboard', 'course', 'explorer', 'practice', 'resources', 'progress', 'profile']
     };
     return Boolean(allowed[role] && allowed[role].indexOf(page) !== -1);
+  }
+
+  function portalRoleLabel(role) {
+    return role === 'freelancer' ? 'Staff' : role === 'student' ? 'Student' : 'Client';
+  }
+
+  function portalRoleName(role) {
+    return portalRoleLabel(role) + ' Portal';
+  }
+
+  function portalMembershipRoles(profileId) {
+    return (relatedData.portalMemberships || []).filter(function (membership) {
+      return membership.profile_id === profileId;
+    }).map(function (membership) {
+      return membership.portal_role;
+    });
+  }
+
+  function renderPortalSwitcher(profile) {
+    if (!profile || !profile.portal_access || profile.role === 'owner') return '';
+    var roles = portalMembershipRoles(profile.id).filter(function (role, index, list) {
+      return ['customer', 'freelancer', 'student'].indexOf(role) !== -1 && list.indexOf(role) === index;
+    });
+    var alternatives = roles.filter(function (role) { return role !== profile.role; });
+    if (!alternatives.length) return '';
+    return '<div class="client-desk-portal-switcher"><p>Switch workspace</p>' + alternatives.map(function (role) {
+      return '<button type="button" data-action="switch-portal" data-portal-role="' + escapeHtml(role) + '">' + portalIcon('home') + 'Switch to ' + escapeHtml(portalRoleName(role)) + '</button>';
+    }).join('') + '</div>';
   }
 
   function calendarDateKey(date) {
@@ -952,8 +987,13 @@
     var search = searchablePage ? '<div class="field search client-desk-toolbar-search"><label for="portalSearch">' + searchLabel + '</label><div class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="5.5"></circle><path d="M16 16L21 21"></path></svg><input id="portalSearch" type="search" data-portal-search value="' + escapeHtml(searchValue) + '" placeholder="' + searchLabel + '" aria-keyshortcuts="Control+K Meta+K"></div></div>' : '';
     var notifications = renderNotifications(profile);
     var currentLabel = portalPageTitle(currentPortalPage);
-    var accountMenu = '<a class="client-desk-avatar client-desk-avatar-link" href="#portal-profile" data-portal-page="profile" aria-label="Open your profile" title="Open your profile">' + escapeHtml(initials(profile)) + '</a><details class="client-desk-user-menu" id="clientDeskProfile"><summary><span><strong>' + escapeHtml(name) + '</strong><small>' + escapeHtml(role) + '</small></span><span class="client-desk-menu-chevron" aria-hidden="true">⌄</span></summary><div class="client-desk-user-popover"><p>' + escapeHtml(profile.email || '') + '</p><button type="button" data-action="theme">' + portalIcon(portalTheme === 'light' ? 'moon' : 'sun') + (portalTheme === 'light' ? 'Use dark appearance' : 'Use light appearance') + '</button><button type="button" data-action="signout">Sign Out</button></div></details>';
+    var accountMenu = '<a class="client-desk-avatar client-desk-avatar-link" href="#portal-profile" data-portal-page="profile" data-portal-avatar aria-label="Open your profile" title="Open your profile"><img class="client-desk-avatar-photo" data-portal-avatar-photo alt="" hidden><span data-portal-avatar-initials aria-hidden="true">' + escapeHtml(initials(profile)) + '</span></a><details class="client-desk-user-menu" id="clientDeskProfile"><summary><span><strong>' + escapeHtml(name) + '</strong><small>' + escapeHtml(role) + '</small></span><span class="client-desk-menu-chevron" aria-hidden="true">⌄</span></summary><div class="client-desk-user-popover"><p>' + escapeHtml(profile.email || '') + '</p>' + renderPortalSwitcher(profile) + '<button type="button" data-action="theme">' + portalIcon(portalTheme === 'light' ? 'moon' : 'sun') + (portalTheme === 'light' ? 'Use dark appearance' : 'Use light appearance') + '</button><button type="button" data-action="signout">Sign Out</button></div></details>';
     portalRoot.innerHTML = '<div class="client-desk-app" data-theme="' + portalTheme + '">' + portalHeader + '<nav class="client-desk-workspace-nav" aria-label="Portal sections">' + navLinks + '</nav><div class="client-desk-toolbar">' + search + '<div class="client-desk-top-actions"><div class="client-desk-notification-wrap"><button class="client-desk-icon-button" type="button" data-action="notifications" aria-label="Recent project updates" aria-expanded="false">' + portalIcon('bell') + '<span class="client-desk-notification-count" aria-label="' + recentActivityCount() + ' unread updates">' + (recentActivityCount() || '') + '</span></button>' + notifications + '</div><a class="client-desk-icon-button client-desk-help-button" href="#/contact" aria-label="Contact support">' + portalIcon('help') + '</a>' + accountMenu + '</div></div><div class="client-desk-breadcrumb"><a href="#portal-dashboard" data-portal-page="dashboard" data-back-dashboard' + (currentLabel === 'Dashboard' || currentLabel === 'Overview' ? ' hidden' : '') + '>Back to Dashboard</a><span>Portal</span><span aria-hidden="true">/</span><strong data-current-section>' + escapeHtml(currentLabel) + '</strong></div><main class="client-desk-main-content">' + content + '</main>' + portalFooter() + '</div>';
+    loadProfilePhoto(
+      profile.profile_photo_path,
+      portalRoot.querySelector('[data-portal-avatar-photo]'),
+      portalRoot.querySelector('[data-portal-avatar-initials]')
+    );
   }
 
   function portalFooter() {
@@ -1130,7 +1170,7 @@
 
   function renderSignIn() {
     renderShell('<div class="client-desk-form"><p class="client-desk-kicker">Secure Portal Access</p><h2>Sign In</h2>' +
-      '<p>Choose the workspace you need. Your account type controls the tools and pages you can access.</p>' +
+      '<p>Sign in once. Your Admin-approved workspaces are available from your account menu; requesting a portal does not grant access.</p>' +
       '<div class="client-desk-account-choice" role="group" aria-label="Choose account type"><button type="button" class="btn" data-action="choose-account-type" data-account-type="customer">I am a Client</button><button type="button" class="btn ghost" data-action="choose-account-type" data-account-type="student">I am a Student</button></div>' +
       '<form class="client-desk-message-form" data-action="signin"><div class="field"><label class="client-desk-label" for="portalEmail">Email address</label><input id="portalEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>' +
       '<div class="field"><label class="client-desk-label" for="portalPassword">Password</label><input id="portalPassword" name="password" type="password" autocomplete="current-password" required></div>' +
@@ -1139,7 +1179,7 @@
       '<div class="field"><label class="client-desk-label" for="signupName">Your name</label><input id="signupName" name="name" type="text" autocomplete="name" maxlength="100" required></div>' +
       '<div class="field"><label class="client-desk-label" for="signupEmail">Email address</label><input id="signupEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></div>' +
       '<div class="field"><label class="client-desk-label" for="signupPassword">Create a password</label><input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>' +
-      '<div class="field"><label class="client-desk-label" for="signupRole">Account type</label><select id="signupRole" name="portal_role"><option value="customer">Client</option><option value="student">Student</option></select></div>' +
+      '<div class="field"><label class="client-desk-label" for="signupRole">Portal requested</label><select id="signupRole" name="portal_role"><option value="customer">Client</option><option value="student">Student</option></select><small class="client-desk-footnote">This is only a request. An Admin must approve the portal before you can access it.</small></div>' +
       '<button class="btn ghost" type="submit">Create account</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details>' +
       '<details class="client-desk-card"><summary><strong>Management Sign-In Assistance</strong></summary><p>Management and staff accounts are created by the project owner. Public registration cannot grant management or staff access.</p><p class="client-desk-footnote">If you cannot sign in, <a href="#/contact">contact FixerCtrl</a>.</p></details>' +
       '<p class="client-desk-footnote">Student access is free during launch. Project records and course progress remain private to your account.</p></div>', null);
@@ -1718,14 +1758,14 @@
     var messages = projectMessages(project.id);
     var previousDay = '';
     var messageItems = messages.length ? messages.map(function (message) {
+      var authorProfile = (relatedData.projectMessageAuthors || []).find(function (profile) { return profile.id === message.author_id; });
       var author = 'FixerCtrl';
       if (message.author_id === activeProfile.id) author = activeProfile.role === 'owner' ? 'FixerCtrl' : 'You';
+      else if (authorProfile) author = authorProfile.display_name;
       else if (activeProfile.role === 'freelancer') author = 'Project update';
-      else if (activeProfile.role === 'owner') {
-        var authorProfile = (relatedData.profiles || []).find(function (profile) { return profile.id === message.author_id; });
-        author = authorProfile ? (authorProfile.display_name || authorProfile.email) : 'Customer';
-      }
+      else if (activeProfile.role === 'owner') author = 'Project participant';
       var own = message.author_id === activeProfile.id;
+      var avatarProfile = own ? activeProfile : authorProfile;
       var day = new Date(message.created_at).toLocaleDateString('en-ZA');
       var separator = day === previousDay ? '' : '<li class="client-desk-chat-date"><span>' + escapeHtml(dateLabel(message.created_at)) + '</span></li>';
       previousDay = day;
@@ -1738,7 +1778,7 @@
         return '<a class="client-desk-chat-attachment" href="' + escapeHtml(file.signed_url || '#') + '" target="_blank" rel="noopener noreferrer">' + preview + '<span>' + escapeHtml(file.file_name) + '</span></a>';
       }).join('');
       var attachmentMarkup = attachments ? '<div class="client-desk-chat-attachments">' + attachments + '</div>' : '';
-      return separator + '<li class="client-desk-chat-message client-desk-project-chat-message' + (own ? ' is-own' : '') + '" data-project-message="' + escapeHtml(message.id) + '"><span class="client-desk-chat-avatar" aria-hidden="true">' + (own ? escapeHtml(initials(activeProfile)) : 'FC') + '</span><div class="client-desk-chat-bubble"><div class="client-desk-chat-meta"><strong>' + escapeHtml(author) + (message.is_internal ? ' · Private note' : '') + '</strong><time datetime="' + escapeHtml(message.created_at) + '">' + escapeHtml(new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(message.created_at))) + '</time></div>' + (message.body ? '<p>' + escapeHtml(message.body) + '</p>' : '') + attachmentMarkup + renderMessageReactions(message.id) + '</div></li>';
+      return separator + '<li class="client-desk-chat-message client-desk-project-chat-message' + (own ? ' is-own' : '') + '" data-project-message="' + escapeHtml(message.id) + '">' + renderTeamChatAvatar(avatarProfile, 'FC') + '<div class="client-desk-chat-bubble"><div class="client-desk-chat-meta"><strong>' + escapeHtml(author) + (message.is_internal ? ' · Private note' : '') + '</strong><time datetime="' + escapeHtml(message.created_at) + '">' + escapeHtml(new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(message.created_at))) + '</time></div>' + (message.body ? '<p>' + escapeHtml(message.body) + '</p>' : '') + attachmentMarkup + renderMessageReactions(message.id) + '</div></li>';
     }).join('') : '<li class="client-desk-footnote">No messages have been exchanged yet.</li>';
     return '<ul class="client-desk-message-list client-desk-project-chat">' + messageItems + '</ul>' +
       '<form class="client-desk-message-form" data-action="message" data-project="' + escapeHtml(project.id) + '"><label class="client-desk-label" for="message-' + escapeHtml(project.id) + '">' + (activeProfile.role === 'owner' ? 'Reply to client' : 'Message FixerCtrl') + '</label><textarea id="message-' + escapeHtml(project.id) + '" name="body" maxlength="5000" placeholder="Write a project update or ask a question."></textarea><label class="client-desk-label" for="message-file-' + escapeHtml(project.id) + '">Attach a file (optional; JPG, PNG, WebP, or PDF, up to 10 MB)</label><input id="message-file-' + escapeHtml(project.id) + '" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">' + (activeProfile.role === 'owner' ? '<label class="client-desk-checkline"><input name="internal" type="checkbox"><span>Private note (visible to management only)</span></label>' : '') + '<button class="btn" type="submit">Send message</button><p class="client-desk-footnote">Email notifications will be sent when delivery is configured.</p></form>';
@@ -1855,13 +1895,241 @@
     var query = teamDirectoryState.query.trim().toLowerCase();
     return (relatedData.profiles || []).filter(function (profile) {
       if (['customer', 'freelancer', 'student'].indexOf(profile.role) === -1) return false;
-      if (teamDirectoryState.role !== 'all' && profile.role !== teamDirectoryState.role) return false;
-      return !query || ((profile.display_name || '') + ' ' + (profile.email || '') + ' ' + profile.role).toLowerCase().indexOf(query) !== -1;
+      var approvedRoles = portalMembershipRoles(profile.id);
+      var listedRoles = approvedRoles.length ? approvedRoles : [profile.requested_portal_role || profile.role];
+      if (teamDirectoryState.role !== 'all' && listedRoles.indexOf(teamDirectoryState.role) === -1) return false;
+      var roleText = listedRoles.map(portalRoleLabel).join(' ');
+      return !query || ((profile.display_name || '') + ' ' + (profile.email || '') + ' ' + roleText).toLowerCase().indexOf(query) !== -1;
     }).sort(function (left, right) {
       var roleOrder = { freelancer: 0, customer: 1, student: 2 };
-      return (roleOrder[left.role] - roleOrder[right.role])
+      var leftRoles = portalMembershipRoles(left.id);
+      var rightRoles = portalMembershipRoles(right.id);
+      var leftOrder = leftRoles.length ? Math.min.apply(null, leftRoles.map(function (item) { return roleOrder[item]; })) : roleOrder[left.requested_portal_role || left.role];
+      var rightOrder = rightRoles.length ? Math.min.apply(null, rightRoles.map(function (item) { return roleOrder[item]; })) : roleOrder[right.requested_portal_role || right.role];
+      return (leftOrder - rightOrder)
         || String(left.display_name || left.email).localeCompare(String(right.display_name || right.email));
     });
+  }
+
+  function currentStaffAgreement(profileId) {
+    return (relatedData.staffAgreements || []).find(function (agreement) {
+      return agreement.profile_id === profileId && agreement.is_current;
+    });
+  }
+
+  function hasPendingStaffAgreementSignature() {
+    var agreement = relatedData.staffAgreement;
+    return Boolean(agreement
+      && agreement.status === 'pending'
+      && new Date(agreement.signature_deadline_at).getTime() > Date.now());
+  }
+
+  function latestStaffAgreement(profileId) {
+    return (relatedData.staffAgreements || []).find(function (agreement) {
+      return agreement.profile_id === profileId;
+    });
+  }
+
+  function scheduleStaffAgreementExpiry(agreement) {
+    window.clearTimeout(staffAgreementExpiryTimer);
+    staffAgreementExpiryTimer = null;
+    if (!agreement || agreement.status !== 'pending') return;
+    var delay = new Date(agreement.signature_deadline_at).getTime() - Date.now();
+    if (!Number.isFinite(delay) || delay <= 0) return;
+    var profileId = activeProfile.id;
+    staffAgreementExpiryTimer = window.setTimeout(function () {
+      staffAgreementExpiryTimer = null;
+      if (!activeProfile || activeProfile.id !== profileId || activeProfile.role !== 'freelancer') return;
+      client.rpc('expire_pending_staff_agreements').then(function (response) {
+        if (response.error) throw response.error;
+        return loadWorkspace();
+      }).catch(function (error) {
+        setStatus(error.message || 'The expired agreement status could not be refreshed. Reload the portal.', true);
+      });
+    }, Math.min(delay + 100, 2147483647));
+  }
+
+  function renderAdminStaffAgreement(profile) {
+    if (portalMembershipRoles(profile.id).indexOf('freelancer') === -1) return '';
+    var agreement = currentStaffAgreement(profile.id);
+    var displayedAgreement = agreement || latestStaffAgreement(profile.id);
+    if (!profile.portal_access) {
+      return '<section class="client-desk-staff-agreement"><strong>Staff agreement</strong><p class="client-desk-footnote">Enable this account’s approved portal access before issuing its signature request.</p></section>';
+    }
+    var agreementStatus = !agreement ? (displayedAgreement && displayedAgreement.status === 'expired' ? 'Signature expired' : 'No agreement issued')
+      : agreement.status === 'signed' ? 'Signed by both parties'
+        : hasPendingStaffAgreementSignature() ? 'Awaiting staff signature'
+          : 'Signature expired';
+    var agreementDetails = displayedAgreement
+      ? '<details class="client-desk-staff-agreement-document"><summary>Read agreement v' + displayedAgreement.version + '</summary><p class="client-desk-footnote">' + escapeHtml(displayedAgreement.engagement_type === 'employee' ? 'Employee' : 'Independent contractor') + ' / Counsel review recorded ' + (displayedAgreement.counsel_reviewed ? 'yes' : 'no') + ' / Issued ' + escapeHtml(dateTimeLabel(displayedAgreement.issued_at)) + (displayedAgreement.status === 'pending' ? ' / Sign by ' + escapeHtml(dateTimeLabel(displayedAgreement.signature_deadline_at)) : '') + '</p><p class="client-desk-footnote">Employer signature: ' + escapeHtml(displayedAgreement.employer_signature_name) + ' / ' + escapeHtml(dateTimeLabel(displayedAgreement.employer_signed_at)) + (displayedAgreement.employee_signature_name ? '<br>Staff signature: ' + escapeHtml(displayedAgreement.employee_signature_name) + ' / ' + escapeHtml(dateTimeLabel(displayedAgreement.employee_signed_at)) : '<br>Staff signature: ' + (displayedAgreement.status === 'expired' ? 'expired' : 'pending')) + '</p><pre>' + escapeHtml(displayedAgreement.agreement_text) + '</pre></details>'
+      : '';
+    var replacementConfirmation = agreement
+      ? '<label class="client-desk-checkline"><input type="checkbox" name="confirm_replacement" required><span>Replace the current agreement. Staff portal data access will be blocked until the new version is signed.</span></label>'
+      : '';
+    return '<section class="client-desk-staff-agreement"><div class="client-desk-section-head"><strong>Staff agreement</strong><span class="client-desk-status">' + agreementStatus + '</span></div>' + agreementDetails +
+      '<details class="client-desk-staff-agreement-editor"><summary>' + (agreement ? 'Issue replacement agreement' : 'Prepare agreement for signature') + '</summary><p class="client-desk-footnote">Separate Employee and Independent Contractor agreements are available. Generate and review the complete agreement preview, then obtain South African legal counsel’s approval of that exact version and non-solicitation period before issue. The form records an immutable snapshot; the Admin issuing it also signs for the Employer. When issued, it appears in the Staff member’s onboarding and Documents with a 10-day signing deadline.</p>' +
+      '<form class="client-desk-message-form" data-action="issue-staff-agreement" data-profile="' + escapeHtml(profile.id) + '">' +
+      '<div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="staffAgreementType-' + escapeHtml(profile.id) + '">Agreement type</label><select id="staffAgreementType-' + escapeHtml(profile.id) + '" name="engagement_type" required><option value="employee">Employee</option><option value="independent_contractor">Independent Contractor</option></select></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementDate-' + escapeHtml(profile.id) + '">Effective date</label><input id="staffAgreementDate-' + escapeHtml(profile.id) + '" name="effective_date" type="date" value="' + escapeHtml(new Date().toISOString().slice(0, 10)) + '" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementWorker-' + escapeHtml(profile.id) + '">Staff member’s full legal name</label><input id="staffAgreementWorker-' + escapeHtml(profile.id) + '" name="worker_legal_name" type="text" maxlength="120" value="' + escapeHtml(profile.display_name || '') + '" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementRole-' + escapeHtml(profile.id) + '">Position or services</label><input id="staffAgreementRole-' + escapeHtml(profile.id) + '" name="job_title" type="text" maxlength="160" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementEmployer-' + escapeHtml(profile.id) + '">Employer legal name</label><input id="staffAgreementEmployer-' + escapeHtml(profile.id) + '" name="employer_legal_name" type="text" maxlength="200" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementRegistration-' + escapeHtml(profile.id) + '">Employer registration number (optional)</label><input id="staffAgreementRegistration-' + escapeHtml(profile.id) + '" name="employer_registration_number" type="text" maxlength="100"></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementAddress-' + escapeHtml(profile.id) + '">Employer business address</label><textarea id="staffAgreementAddress-' + escapeHtml(profile.id) + '" name="employer_address" maxlength="500" required></textarea></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementLocation-' + escapeHtml(profile.id) + '">Work location / remote-work arrangement</label><input id="staffAgreementLocation-' + escapeHtml(profile.id) + '" name="work_location" type="text" maxlength="200" value="Remote, South Africa" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementPay-' + escapeHtml(profile.id) + '">Remuneration or fees (ZAR and terms)</label><textarea id="staffAgreementPay-' + escapeHtml(profile.id) + '" name="remuneration_terms" maxlength="1000" required></textarea></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementFrequency-' + escapeHtml(profile.id) + '">Pay or invoice frequency</label><input id="staffAgreementFrequency-' + escapeHtml(profile.id) + '" name="pay_frequency" type="text" maxlength="80" placeholder="For example: monthly in arrears" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementHours-' + escapeHtml(profile.id) + '">Working hours or delivery schedule</label><textarea id="staffAgreementHours-' + escapeHtml(profile.id) + '" name="working_hours" maxlength="500" required></textarea></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementNotice-' + escapeHtml(profile.id) + '">Notice period and termination terms</label><textarea id="staffAgreementNotice-' + escapeHtml(profile.id) + '" name="notice_period" maxlength="500" required></textarea></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementNonsolicit-' + escapeHtml(profile.id) + '">Non-solicitation period approved by counsel</label><input id="staffAgreementNonsolicit-' + escapeHtml(profile.id) + '" name="non_solicitation_period" type="text" maxlength="120" placeholder="Enter counsel-approved period" required></div>' +
+      '<div class="field"><label class="client-desk-label" for="staffAgreementSigner-' + escapeHtml(profile.id) + '">Employer authorized signatory’s full name</label><input id="staffAgreementSigner-' + escapeHtml(profile.id) + '" name="employer_signature_name" type="text" maxlength="120" required></div></div>' +
+      replacementConfirmation +
+      '<button class="btn ghost" type="button" data-action="preview-staff-agreement">Generate agreement preview</button><details class="client-desk-staff-agreement-document" data-agreement-preview-container><summary>Review the complete agreement text</summary><pre data-agreement-preview>Generate a preview after entering the agreement details.</pre></details>' +
+      '<label class="client-desk-checkline"><input type="checkbox" name="counsel_reviewed" required><span>I confirm South African legal counsel reviewed the complete preview for this exact agreement version, including worker classification and the client non-solicitation period.</span></label>' +
+      '<label class="client-desk-checkline"><input type="checkbox" name="employer_authority_confirmed" required><span>I am authorized to sign for the employer and electronically sign this agreement on its behalf.</span></label>' +
+      '<button class="btn" type="submit">Issue agreement and sign for Employer</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details></section>';
+  }
+
+  function renderStaffAgreementSigningCard(agreement) {
+    scheduleStaffAgreementExpiry(agreement);
+    return '<section class="client-desk-card client-desk-staff-agreement-sign"><p class="client-desk-kicker">Required before Staff workspace access</p><h2>Review and sign your agreement</h2><p class="client-desk-footnote">' + escapeHtml(agreement.engagement_type === 'employee' ? 'Employee agreement' : 'Independent Contractor agreement') + ' / Version ' + agreement.version + ' / Effective ' + escapeHtml(dateLabel(agreement.effective_date)) + '</p><p class="client-desk-footnote">The Employer’s authorized representative, ' + escapeHtml(agreement.employer_signature_name) + ', electronically signed this version on ' + escapeHtml(dateTimeLabel(agreement.employer_signed_at)) + '. Legal counsel review was recorded before issue. Sign by ' + escapeHtml(dateTimeLabel(agreement.signature_deadline_at)) + ' (10 days after issue).</p><pre class="client-desk-staff-agreement-text">' + escapeHtml(agreement.agreement_text) + '</pre><form class="client-desk-message-form" data-action="sign-staff-agreement" data-agreement="' + escapeHtml(agreement.id) + '"><label class="client-desk-checkline"><input type="checkbox" name="accept" required><span>I have read this agreement, had the opportunity to ask questions and seek independent advice, and agree to its terms.</span></label><div class="field"><label class="client-desk-label" for="staffAgreementSignature">Type your full legal name exactly as shown in the agreement</label><input id="staffAgreementSignature" name="signature_name" type="text" maxlength="120" autocomplete="name" required></div><p class="client-desk-footnote">Submitting records your authenticated account, typed name, acceptance, timestamp, and agreement hash. Staff project data remains blocked until both signatures are recorded.</p><button class="btn" type="submit">Sign agreement and continue</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></section>';
+  }
+
+  function renderStaffAgreementDocuments() {
+    var agreements = relatedData.staffAgreements || [];
+    if (!agreements.length) {
+      return '<section class="client-desk-card"><h3>Staff agreement</h3><p>An Admin has not issued an agreement for this account yet. It will appear here and in onboarding as soon as it is issued.</p></section>';
+    }
+    return agreements.map(function (agreement) {
+      var isAwaitingSignature = agreement.status === 'pending'
+        && new Date(agreement.signature_deadline_at).getTime() > Date.now();
+      if (isAwaitingSignature) return renderStaffAgreementSigningCard(agreement);
+      var status = agreement.status === 'signed' ? 'Signed'
+        : agreement.status === 'expired' || agreement.status === 'pending' ? 'Expired'
+          : agreement.status === 'superseded' ? 'Superseded' : 'Withdrawn';
+      var staffSignature = agreement.employee_signature_name
+        ? escapeHtml(agreement.employee_signature_name) + ' / ' + escapeHtml(dateTimeLabel(agreement.employee_signed_at))
+        : status === 'Expired' ? 'Expired without Staff signature' : 'Not signed';
+      return '<details class="client-desk-card client-desk-staff-agreement-document"><summary>' + escapeHtml(agreement.engagement_type === 'employee' ? 'Employee' : 'Independent Contractor') + ' agreement v' + agreement.version + ' / ' + status + '</summary><p class="client-desk-footnote">Issued ' + escapeHtml(dateTimeLabel(agreement.issued_at)) + ' / Employer signature: ' + escapeHtml(agreement.employer_signature_name) + ' / ' + escapeHtml(dateTimeLabel(agreement.employer_signed_at)) + ' / Staff signature: ' + staffSignature + '</p><pre>' + escapeHtml(agreement.agreement_text) + '</pre></details>';
+    }).join('');
+  }
+
+  function staffDocumentCategoryLabel(category) {
+    return {
+      bank_account_proof: 'Proof of bank account',
+      identity_document: 'Identity document',
+      tax_document: 'Tax document',
+      other: 'Other important document'
+    }[category] || 'Staff document';
+  }
+
+  function renderStaffPrivateDocumentsPage() {
+    var documents = relatedData.staffDocuments || [];
+    if (activeProfile.role === 'owner') {
+      return '<section class="client-desk-card"><h3>Private Staff documents</h3><p>Only the Staff member who uploaded a document and Admin/Owner accounts can access these private files.</p>' +
+        (documents.length ? '<ul class="client-desk-checklist">' + documents.map(function (file) {
+          var profile = (relatedData.profiles || []).find(function (person) { return person.id === file.profile_id; });
+          return '<li><span aria-hidden="true">FILE</span><span><strong>' + escapeHtml(profile ? profile.display_name || profile.email : 'Staff member') + '</strong> / ' + escapeHtml(staffDocumentCategoryLabel(file.category)) + ' / <a href="' + escapeHtml(file.signed_url || '#') + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(file.file_name) + '</a> / ' + escapeHtml(dateTimeLabel(file.created_at)) + '</span></li>';
+        }).join('') + '</ul>' : '<p class="client-desk-empty">No Staff documents have been uploaded.</p>') + '</section>';
+    }
+    return '<section class="client-desk-card"><h3>Staff documents</h3><p>Keep important onboarding records here, such as proof of bank account. These private files are visible only to you and Admin/Owner accounts, never to clients or project teammates.</p><form class="client-desk-message-form" data-action="staff-document"><label class="client-desk-label" for="staffDocumentCategory">Document type</label><select id="staffDocumentCategory" name="category" required><option value="bank_account_proof">Proof of bank account</option><option value="identity_document">Identity document</option><option value="tax_document">Tax document</option><option value="other">Other important document</option></select><label class="client-desk-label" for="staffDocumentFile">Choose a document (JPG, PNG, WebP, or PDF; maximum 10 MB)</label><input id="staffDocumentFile" name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required><button class="btn ghost" type="submit">Upload private document</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form>' +
+      (documents.length ? '<ul class="client-desk-checklist">' + documents.map(function (file) {
+        return '<li><span aria-hidden="true">FILE</span><span>' + escapeHtml(staffDocumentCategoryLabel(file.category)) + ' / <a href="' + escapeHtml(file.signed_url || '#') + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(file.file_name) + '</a> / ' + escapeHtml(dateTimeLabel(file.created_at)) + '</span></li>';
+      }).join('') + '</ul>' : '<p class="client-desk-empty">No private Staff documents have been added yet. This space is ready whenever you need it.</p>') + '</section>';
+  }
+
+  function buildStaffAgreementText(data) {
+    var employee = data.engagement_type === 'employee';
+    var agreementType = employee ? 'EMPLOYMENT AGREEMENT' : 'INDEPENDENT CONTRACTOR SERVICES AGREEMENT';
+    var engagementTerms = employee
+      ? 'The Staff Member is engaged as an employee in the position stated in the schedule. The Basic Conditions of Employment Act, Labour Relations Act, applicable employment-equity, occupational-health-and-safety, compensation, unemployment-insurance, tax, and privacy laws apply as relevant. This agreement does not waive statutory minimum rights. Working time, leave, overtime, deductions, benefits, and termination must comply with applicable law; any more favourable mandatory protection prevails over inconsistent wording.'
+      : 'The Contractor supplies the services as an independent business and is responsible for its own tax, VAT registration where applicable, insurance, and business expenses unless the schedule expressly says otherwise. The Contractor controls the manner and means of performing the services, subject to agreed deliverables, lawful client requirements, security controls, and deadlines. No employment benefit is created merely by this agreement. The parties must follow the actual working relationship and applicable South African law; this label cannot override the legal classification arising from the facts.';
+    var feeTerms = employee
+      ? 'The Employer will pay the remuneration stated in the schedule on the stated cycle, subject only to deductions permitted by law. The Employer will provide required employment particulars, maintain required records, and meet applicable statutory obligations.'
+      : 'The Employer will pay the fees and approved expenses stated in the schedule against the agreed invoice or milestone process. The Contractor may not incur costs in the Employer’s or a client’s name without prior written approval and has no authority to bind either.';
+    return [
+      'FIXERCTRL — SOUTH AFRICAN STAFF AGREEMENT',
+      agreementType,
+      'Template version 1.0. This agreement is issued only after South African legal counsel has reviewed this exact version and schedule. It is not a substitute for individualized legal or tax advice.',
+      '',
+      '1. PARTIES AND EFFECTIVE DATE',
+      'Employer: ' + data.employer_legal_name + (data.employer_registration_number ? ' (registration number ' + data.employer_registration_number + ')' : '') + ', of ' + data.employer_address + '.',
+      'Staff Member / Contractor: ' + data.worker_legal_name + '.',
+      'Effective date: ' + data.effective_date + '. The Employer and the individual are each a Party and together the Parties.',
+      '',
+      '2. ENGAGEMENT AND SCOPE',
+      engagementTerms,
+      'Position or services: ' + data.job_title + '. Work location and remote-work arrangement: ' + data.work_location + '. The individual must perform the agreed work professionally, follow lawful instructions relevant to the engagement, keep accurate work records, promptly raise blockers, and cooperate in reasonable handovers. Changes to scope, authority, deadlines, or material terms require written agreement.',
+      '',
+      '3. REMUNERATION, TIME, AND EXPENSES',
+      feeTerms,
+      'Remuneration / fees: ' + data.remuneration_terms + '. Pay or invoice frequency: ' + data.pay_frequency + '. Working hours or delivery schedule: ' + data.working_hours + '. Expense claims require supporting records and prior approval unless applicable law provides otherwise.',
+      '',
+      '4. CONFIDENTIALITY AND CLIENT NON-DISCLOSURE',
+      'The individual must keep confidential and must not publish, disclose, copy, sell, misuse, or make available to any unauthorized person—including a competitor or rival business—any non-public business information, credentials, source code, pricing, plans, security information, client identity or contact details, client communications, project materials, or personal information received through the engagement (Confidential Information). The individual may use Confidential Information only to perform authorized work for the Employer and the relevant client, through approved systems and on a need-to-know basis.',
+      'These duties do not apply to information the individual can prove became public without breach, was lawfully known without a duty of confidence, or was independently developed without using Confidential Information. Nothing prohibits a legally protected disclosure, reporting suspected wrongdoing to a competent authority, obtaining confidential legal advice, exercising a non-waivable labour right, or complying with a binding legal order. Where lawful, the individual must give the Employer prompt notice before compelled disclosure and disclose only what is required. Trade secrets and personal information remain protected for as long as the law or their confidential nature requires; other Confidential Information remains protected while it is not public through a lawful source.',
+      '',
+      '5. POPIA, CLIENT DATA, AND SECURITY',
+      'The individual must process personal information only for the stated work purpose, on documented instructions, with minimum necessary access, and in accordance with the Protection of Personal Information Act 4 of 2013 (POPIA), applicable security safeguards, and the Employer’s lawful policies. The individual must not export client data to personal storage, disclose it to a rival, use it for marketing, or submit it to a public or unapproved generative-AI or other third-party service. The individual must use unique credentials, multi-factor authentication where available, approved devices and channels, and promptly report suspected loss, disclosure, unauthorized access, or compromise to the Employer—immediately and no later than 24 hours after becoming aware. The individual must preserve relevant evidence, assist with containment, and return or securely delete data at the Employer’s direction or when access ends. The Employer remains responsible for its own statutory duties, including any required notification to the Information Regulator or affected persons.',
+      '',
+      '6. CLIENT NON-SOLICITATION AND NON-CIRCUMVENTION',
+      'During the engagement and for ' + data.non_solicitation_period + ' after it ends, the individual must not, for competing services, knowingly solicit or induce a client whom the individual materially served or about whom the individual obtained Confidential Information through this engagement to terminate or materially reduce its relationship with the Employer. During the same period, the individual must not use an introduction, opportunity, or confidential client information obtained through the engagement to bypass the Employer and provide competing services directly to that client without the Employer’s prior written consent.',
+      'This restriction is limited to clients and opportunities with which the individual had material dealings or about which the individual obtained material Confidential Information. It is not a general prohibition on working in the same industry, using general skill and experience, responding to a genuinely unsolicited approach where lawful, or engaging in general advertising not targeted using Confidential Information. The Parties intend a reasonable, geographically and commercially limited protection of legitimate client relationships, not a restraint broader than permitted by South African law. A court may determine enforceability and sever any unlawful or unreasonable part; legal review is required before issue.',
+      '',
+      '7. WORK PRODUCT AND INTELLECTUAL PROPERTY',
+      'Ownership and licensing of deliverables, source materials, inventions, and other work product created specifically for the engagement must be recorded in the applicable client scope or written project instruction. To the extent legally permitted and subject to applicable payment and client-contract terms, the individual assigns to the Employer the transferable rights in bespoke work product created in performing the agreed work, and will sign reasonable documents to give effect to that allocation. The individual retains pre-existing tools, know-how, and materials identified as background materials; where these are embedded in a deliverable, the individual grants the Employer and its client a perpetual, worldwide, royalty-free licence to use, maintain, modify, and support those embedded materials as part of that deliverable. Nothing transfers rights that cannot lawfully be transferred, and moral rights are dealt with only to the extent allowed by law.',
+      '',
+      '8. MUTUAL RESPONSIBILITIES AND CLIENT PROTECTION',
+      'The individual must treat clients respectfully, make accurate representations, avoid conflicts of interest, keep work and access records, and raise a concern before taking an action that could compromise a client or the Employer. The Employer must provide agreed instructions and access, pay amounts properly due, maintain appropriate access and security controls, and administer this agreement consistently with applicable law. Neither Party may make an unauthorized commitment on behalf of the other or a client. The Parties will cooperate promptly to correct errors and protect clients from avoidable service interruption.',
+      '',
+      '9. ACCESS, RETURN OF PROPERTY, AND TERMINATION',
+      'Notice period and termination terms: ' + data.notice_period + '. On termination or request, the individual must stop using access, return Employer and client property, transfer work in progress and records, and securely delete copies except where retention is legally required. The Employer may suspend access immediately when reasonably needed to protect people, clients, systems, or information, without removing any payment or statutory rights. Clauses concerning confidentiality, personal information, work product, accrued payment, and lawful remedies survive to the extent their purpose requires.',
+      '',
+      '10. REMEDIES AND DISPUTES',
+      'A Party may seek lawful remedies for a proven breach, including appropriate urgent relief where legally available; this agreement creates no automatic penalty or predetermined damages. The Parties will first try in good faith to resolve a dispute through written notice and a meeting. Nothing prevents referral to a competent South African court, labour forum, regulator, or other mandatory dispute process, and no statutory forum or right is waived.',
+      '',
+      '11. SOUTH AFRICAN LAW AND GENERAL TERMS',
+      'This agreement is governed by the laws of the Republic of South Africa. If a term is invalid or unenforceable, it is severed or limited only to the extent necessary, and the remaining terms continue. This document and the written schedule contain the agreement on these subjects and may be changed only by a written record accepted by both Parties. Electronic records and typed-name signatures are intended to record each Party’s assent under applicable electronic-transactions law, subject to any legal formality that cannot be satisfied electronically.',
+      '',
+      'SCHEDULE OF PARTICULARS',
+      'Engagement: ' + (employee ? 'Employee' : 'Independent Contractor') + '.',
+      'Role / services: ' + data.job_title + '.',
+      'Effective date: ' + data.effective_date + '.',
+      'Work location: ' + data.work_location + '.',
+      'Remuneration / fees: ' + data.remuneration_terms + '.',
+      'Pay / invoice frequency: ' + data.pay_frequency + '.',
+      'Hours / delivery schedule: ' + data.working_hours + '.',
+      'Notice: ' + data.notice_period + '.',
+      'Counsel-approved client non-solicitation period: ' + data.non_solicitation_period + '.',
+      '',
+      'ELECTRONIC SIGNATURES',
+      'Employer authorized representative: ' + data.employer_signature_name + '. The authenticated issuer records this signature and timestamp in the immutable signature record attached to this exact agreement version.',
+      'Staff Member / Contractor: The individual’s typed legal name, authenticated account identity, acceptance, and signature timestamp will be recorded against this exact agreement version.',
+      'The signed record includes a SHA-256 digest of this agreement text. The digest is an integrity check and does not by itself establish identity or legal validity.'
+    ].join('\n');
+  }
+
+  function renderStaffAgreementGate() {
+    var agreement = relatedData.staffAgreement;
+    var expiredAgreement = latestStaffAgreement(activeProfile.id);
+    var body = agreement && hasPendingStaffAgreementSignature()
+      ? renderStaffAgreementSigningCard(agreement) + '<p class="client-desk-notice"><span>Your agreement is also saved under <a href="#portal-documents" data-portal-page="documents">Documents</a>. The signature window closes 10 days after issue.</span></p>'
+      : expiredAgreement && expiredAgreement.status === 'expired'
+        ? '<section class="client-desk-card client-desk-staff-agreement-sign"><p class="client-desk-kicker">Staff onboarding</p><h2>Your agreement signature window expired</h2><p>This agreement can no longer be signed. Staff workspace access remains blocked; contact an Admin to request a replacement.</p><p><a class="btn" href="#portal-documents" data-portal-page="documents">Open Documents</a></p></section>'
+        : '<section class="client-desk-card client-desk-staff-agreement-sign"><p class="client-desk-kicker">Required before Staff workspace access</p><h2>No agreement has been issued</h2><p>An Admin must prepare and sign an Employee or Independent Contractor agreement for your account. Staff project data stays unavailable until the agreement is issued and you sign it.</p><p class="client-desk-footnote">If you also have approved Client or Student access, use the account menu to switch to that portal. Contact FixerCtrl if you believe this is an error.</p></section>';
+    renderShell('<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Staff onboarding</p><h2>Agreement and access</h2><p class="client-desk-footnote">An in-portal alert appears when an Admin issues your agreement. Sign within 10 days to activate Staff access.</p></div></div>' + body + renderStaffAgreementHistory(), activeProfile);
+  }
+
+  function renderStaffAgreementHistory() {
+    var signedAgreements = (relatedData.staffAgreements || []).filter(function (agreement) {
+      return agreement.employee_signature_name && agreement.employee_signed_at;
+    });
+    if (!signedAgreements.length) return '';
+    return '<section class="client-desk-card client-desk-staff-agreement-document"><h3>Your signed Staff agreements</h3>' + signedAgreements.map(function (agreement) {
+      var type = agreement.engagement_type === 'employee' ? 'Employee agreement' : 'Independent Contractor agreement';
+      var currentLabel = agreement.is_current ? 'Current' : 'Superseded';
+      return '<details><summary>' + escapeHtml(type) + ' / version ' + agreement.version + ' / ' + currentLabel + '</summary><p class="client-desk-footnote">Effective ' + escapeHtml(dateLabel(agreement.effective_date)) + '<br>Employer signature: ' + escapeHtml(agreement.employer_signature_name) + ' / ' + escapeHtml(dateTimeLabel(agreement.employer_signed_at)) + '<br>Your signature: ' + escapeHtml(agreement.employee_signature_name) + ' / ' + escapeHtml(dateTimeLabel(agreement.employee_signed_at)) + '<br>SHA-256: ' + escapeHtml(agreement.signed_document_sha256) + '</p><pre>' + escapeHtml(agreement.agreement_text) + '</pre></details>';
+    }).join('') + '</section>';
   }
 
   function renderTeamDirectoryResults() {
@@ -1871,12 +2139,15 @@
     var start = (teamDirectoryState.page - 1) * portalListPageSize;
     var visible = profiles.slice(start, start + portalListPageSize);
     var forms = visible.map(function (profile) {
-      var roleForm = profile.role === 'student'
-        ? '<span class="client-desk-account-type">Student account</span>'
-        : '<form class="client-desk-account-role" data-action="freelancer-role"><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><label class="client-desk-label">Account type<select name="role"><option value="customer" ' + (profile.role === 'customer' ? 'selected' : '') + '>Client</option><option value="freelancer" ' + (profile.role === 'freelancer' ? 'selected' : '') + '>Staff</option></select></label><button class="btn ghost" type="submit">Save role</button></form>';
+      var approvedRoles = portalMembershipRoles(profile.id);
+      var requestedRole = profile.requested_portal_role ? 'Requested: ' + portalRoleName(profile.requested_portal_role) : 'No portal requested';
+      var roleOptions = [['customer', 'Client'], ['freelancer', 'Staff'], ['student', 'Student']].map(function (entry) {
+        return '<label class="client-desk-checkline"><input type="checkbox" name="portal_role" value="' + entry[0] + '"' + (approvedRoles.indexOf(entry[0]) !== -1 ? ' checked' : '') + '><span>' + entry[1] + ' Portal</span></label>';
+      }).join('');
+      var membershipsForm = '<form class="client-desk-account-memberships" data-action="portal-memberships"><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><fieldset><legend class="client-desk-label">Approved portals</legend>' + roleOptions + '</fieldset><span class="client-desk-footnote">' + escapeHtml(requestedRole) + '</span><button class="btn ghost" type="submit">Save approved portals</button><span class="client-desk-footnote">Disable portal access before removing the final approved portal.</span><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form>';
       var accessEnabled = Boolean(profile.portal_access);
       var accessAction = accessEnabled ? 'false' : 'true';
-      return '<article class="client-desk-account-record"><div class="client-desk-account-summary"><strong>' + escapeHtml(profile.display_name || profile.email) + '</strong><span class="client-desk-footnote">' + escapeHtml(profile.email) + '</span></div>' + roleForm + '<form class="client-desk-account-access" data-action="portal-access"><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><input name="enabled" type="hidden" value="' + accessAction + '"><div><strong>Portal access</strong><span class="client-desk-footnote">' + (accessEnabled ? 'Enabled' : 'Not enabled') + '</span></div><button class="btn ' + (accessEnabled ? 'ghost client-desk-danger' : '') + '" type="submit">' + (accessEnabled ? 'Revoke access' : 'Grant access') + '</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></article>';
+      return '<article class="client-desk-account-record"><div class="client-desk-account-summary"><strong>' + escapeHtml(profile.display_name || profile.email) + '</strong><span class="client-desk-footnote">' + escapeHtml(profile.email) + '</span></div>' + membershipsForm + '<form class="client-desk-account-access" data-action="portal-access"><input name="user_id" type="hidden" value="' + escapeHtml(profile.id) + '"><input name="enabled" type="hidden" value="' + accessAction + '"><div><strong>Portal access</strong><span class="client-desk-footnote">' + (accessEnabled ? 'Enabled' : 'Not enabled') + '</span></div><button class="btn ' + (accessEnabled ? 'ghost client-desk-danger' : '') + '" type="submit"' + (!accessEnabled && !approvedRoles.length ? ' disabled' : '') + '>' + (accessEnabled ? 'Revoke access' : approvedRoles.length ? 'Grant access' : 'Approve a portal first') + '</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form>' + renderAdminStaffAgreement(profile) + '</article>';
     }).join('');
     if (!forms) forms = '<p class="client-desk-empty">No accounts match this search and filter.</p>';
     var range = profiles.length ? (start + 1) + '-' + Math.min(start + portalListPageSize, profiles.length) : '0';
@@ -1885,7 +2156,7 @@
 
   function renderFreelancerAccounts() {
     if (activeProfile.role !== 'owner') return '';
-    return '<section class="client-desk-card" id="clientDeskTeam" data-portal-section="team"><h3>Account Access</h3><p class="client-desk-footnote">New client and student accounts need approval. Grant or revoke portal access here; staff can view only projects assigned to them.</p><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div class="client-desk-filter-panel client-desk-team-filter"><div class="field"><label class="client-desk-label" for="teamRoleFilter">Account type</label><select id="teamRoleFilter" data-team-filter="role"><option value="all">All accounts</option><option value="freelancer"' + (teamDirectoryState.role === 'freelancer' ? ' selected' : '') + '>Staff</option><option value="customer"' + (teamDirectoryState.role === 'customer' ? ' selected' : '') + '>Clients</option><option value="student"' + (teamDirectoryState.role === 'student' ? ' selected' : '') + '>Students</option></select></div><button class="btn ghost" type="button" data-action="reset-team-filters">Reset filters</button></div><div id="clientDeskTeamResults">' + renderTeamDirectoryResults() + '</div></section>';
+    return '<section class="client-desk-card" id="clientDeskTeam" data-portal-section="team"><h3>Account Access</h3><p class="client-desk-footnote">Approve one or more portal roles for each account, then enable portal access. Each person can switch only between approved portals. Staff can view only projects assigned to them.</p><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div class="client-desk-filter-panel client-desk-team-filter"><div class="field"><label class="client-desk-label" for="teamRoleFilter">Portal</label><select id="teamRoleFilter" data-team-filter="role"><option value="all">All accounts</option><option value="freelancer"' + (teamDirectoryState.role === 'freelancer' ? ' selected' : '') + '>Staff</option><option value="customer"' + (teamDirectoryState.role === 'customer' ? ' selected' : '') + '>Clients</option><option value="student"' + (teamDirectoryState.role === 'student' ? ' selected' : '') + '>Students</option></select></div><button class="btn ghost" type="button" data-action="reset-team-filters">Reset filters</button></div><div id="clientDeskTeamResults">' + renderTeamDirectoryResults() + '</div></section>';
   }
 
   function renderProfileEditor() {
@@ -1912,7 +2183,7 @@
 
   function renderPortalAccessPending() {
     var title = activeProfile.role === 'student' ? 'Student access is awaiting approval' : 'Portal access is not enabled';
-    renderShell('<section class="client-desk-access-pending"><p class="client-desk-kicker">Account approval</p><h2>' + title + '</h2><p>Your account is signed in, but an admin needs to enable your portal access before you can open workspace pages.</p><p>If you think this is a mistake, contact FixerCtrl for help.</p><div class="client-desk-access-actions"><a class="btn ghost" href="#/contact">Contact support</a><button class="btn" type="button" data-action="signout">Sign out</button></div></section>', null);
+    renderShell('<section class="client-desk-access-pending"><p class="client-desk-kicker">Account approval</p><h2>' + title + '</h2><p>Your account is signed in, but an Admin must approve at least one portal and enable access before workspace pages are available. A signup request does not grant access.</p><p>If you think this is a mistake, contact FixerCtrl for help.</p><div class="client-desk-access-actions"><a class="btn ghost" href="#/contact">Contact support</a><button class="btn" type="button" data-action="signout">Sign out</button></div></section>', null);
   }
 
   function renderPaymentSettings() {
@@ -2025,14 +2296,21 @@
           relatedData = {};
           renderPortalAccessPending();
         } else if ((!hadAccess || previousRole !== activeProfile.role) && activeProfile.portal_access === true) {
-          client.auth.getSession().then(function (response) {
-            if (response.error) throw response.error;
-            onSession(response.data.session);
-          }).catch(function (error) {
-            setStatus(error.message || 'Your updated access could not be loaded. Refresh and try again.', true);
-          });
+          queueProfileAccessRefresh();
         }
       })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'client_profile_portal_memberships',
+        filter: 'profile_id=eq.' + activeProfile.id
+      }, queueProfileAccessRefresh)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'client_staff_agreements',
+        filter: 'profile_id=eq.' + activeProfile.id
+      }, queueProfileAccessRefresh)
       .subscribe(function (status) {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('Live portal access updates are temporarily unavailable.');
@@ -2041,37 +2319,103 @@
     profileAccessUserId = activeProfile.id;
   }
 
+  function queueProfileAccessRefresh() {
+    if (!client || !activeProfile) return;
+    window.clearTimeout(profileAccessRefreshTimer);
+    profileAccessRefreshTimer = window.setTimeout(function () {
+      profileAccessRefreshTimer = null;
+      client.auth.getSession().then(function (response) {
+        if (response.error) throw response.error;
+        return onSession(response.data.session);
+      }).catch(function (error) {
+        setStatus(error.message || 'Your updated portal access could not be loaded. Refresh and try again.', true);
+      });
+    }, 150);
+  }
+
   function unsubscribeProfileAccessUpdates() {
+    window.clearTimeout(profileAccessRefreshTimer);
+    profileAccessRefreshTimer = null;
+    window.clearTimeout(staffAgreementExpiryTimer);
+    staffAgreementExpiryTimer = null;
     if (client && profileAccessChannel) client.removeChannel(profileAccessChannel);
     profileAccessChannel = null;
     profileAccessUserId = '';
   }
 
+  async function loadStaffDocuments(profileId) {
+    var query = client.from('client_staff_documents')
+      .select('id,profile_id,category,storage_path,file_name,content_type,size_bytes,created_at')
+      .order('created_at', { ascending: false });
+    if (profileId) query = query.eq('profile_id', profileId);
+    var result = await query;
+    if (result.error) throw result.error;
+    relatedData.staffDocuments = result.data || [];
+    await Promise.all(relatedData.staffDocuments.map(async function (file) {
+      var signed = await client.storage.from('staff-private-documents').createSignedUrl(file.storage_path, 300);
+      if (signed.error) throw signed.error;
+      file.signed_url = signed.data.signedUrl;
+    }));
+  }
+
   async function loadWorkspace() {
+    window.clearTimeout(staffAgreementExpiryTimer);
+    staffAgreementExpiryTimer = null;
     var profileResult = await client.from('client_profiles').select('id,email,display_name,role,portal_access,bio,profile_photo_path').eq('id', activeProfile.id).single();
     if (profileResult.error) throw profileResult.error;
-    activeProfile = Object.assign({}, profileResult.data, { email: activeProfile.email || profileResult.data.email });
+    activeProfile = Object.assign({}, profileResult.data, { email: activeProfile.email || profileResult.data.email, staffAgreementPending: false });
     updateSiteAccountAvatar({ id: activeProfile.id, email: activeProfile.email }, activeProfile);
     if (activeProfile.role === 'deleted') {
       renderPendingDeletion();
       return;
     }
+    var membershipResult = await client.from('client_profile_portal_memberships').select('profile_id,portal_role').eq('profile_id', activeProfile.id);
+    if (membershipResult.error) throw membershipResult.error;
+    var ownMemberships = membershipResult.data || [];
+    relatedData = { portalMemberships: ownMemberships };
     if (!activeProfile.portal_access) {
       projectCache = [];
-      relatedData = {};
       renderPortalAccessPending();
       return;
+    }
+    if (activeProfile.role !== 'owner' && !ownMemberships.some(function (membership) { return membership.portal_role === activeProfile.role; })) {
+      projectCache = [];
+      renderPortalAccessPending();
+      return;
+    }
+    if (activeProfile.role === 'owner' || activeProfile.role === 'freelancer') {
+      var expiryResult = await client.rpc('expire_pending_staff_agreements');
+      if (expiryResult.error) throw expiryResult.error;
+    }
+    if (activeProfile.role === 'freelancer') {
+      var staffAgreements = await client.from('client_staff_agreements')
+        .select('*')
+        .eq('profile_id', activeProfile.id)
+        .order('version', { ascending: false });
+      if (staffAgreements.error) throw staffAgreements.error;
+      relatedData.staffAgreements = staffAgreements.data || [];
+      relatedData.staffAgreement = relatedData.staffAgreements.find(function (agreement) { return agreement.is_current; }) || null;
+      await loadStaffDocuments(activeProfile.id);
+      if (!relatedData.staffAgreement || relatedData.staffAgreement.status !== 'signed') {
+        activeProfile.staffAgreementPending = true;
+        projectCache = [];
+        unsubscribeProgressUpdates();
+        renderStaffAgreementGate();
+        return;
+      }
     }
     if (activeProfile.role === 'student') {
       projectCache = [];
       relatedData = {
+        portalMemberships: ownMemberships,
         checklist: [], messages: [], messageReactions: [], teamMessages: [], teamAttachments: [],
         teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [],
         profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [],
         announcements: [], automaticAssignmentEnabled: false
       };
       var courseResult = await client.from('courses').select('id,slug,title,subtitle,exam_code,access,is_published').eq('is_published', true).limit(20);
-      if (!courseResult.error) relatedData.courses = courseResult.data || [];
+      if (courseResult.error) throw courseResult.error;
+      relatedData.courses = courseResult.data || [];
       var requestedStudentPage = new URLSearchParams(window.location.search).get('portalPage');
       currentPortalPage = portalPageAllowed(requestedStudentPage, 'student') ? requestedStudentPage : 'dashboard';
       renderDashboard();
@@ -2083,7 +2427,10 @@
     if (projectResult.error) throw projectResult.error;
     projectCache = projectResult.data || [];
     var ids = projectCache.map(function (project) { return project.id; });
-    relatedData = { checklist: [], messages: [], messageReactions: [], teamMessages: [], teamAttachments: [], teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [], profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [], announcements: [], automaticAssignmentEnabled: false };
+    var ownStaffAgreements = relatedData.staffAgreements || [];
+    var ownStaffAgreement = relatedData.staffAgreement || null;
+    var ownStaffDocuments = relatedData.staffDocuments || [];
+    relatedData = { portalMemberships: ownMemberships, staffAgreements: ownStaffAgreements, staffAgreement: ownStaffAgreement, staffDocuments: ownStaffDocuments, checklist: [], messages: [], messageReactions: [], projectMessageAuthors: [], teamMessages: [], teamAttachments: [], teamMentions: [], paymentDisputes: [], invoices: [], quotes: [], events: [], files: [], profiles: [], providers: [], freelancers: [], teamAssignments: [], stages: [], steps: [], announcements: [], automaticAssignmentEnabled: false };
     relatedData.announcements = await queryPortalAnnouncements();
     if (ids.length) {
       var queries = await Promise.all([
@@ -2102,6 +2449,9 @@
         if (result.error) throw result.error;
         relatedData[names[index]] = result.data || [];
       });
+      var authorProfiles = await client.rpc('get_project_message_authors', { p_project_ids: ids });
+      if (authorProfiles.error) throw authorProfiles.error;
+      relatedData.projectMessageAuthors = authorProfiles.data || [];
       var projectMessageIds = relatedData.messages.map(function (message) { return message.id; });
       if (projectMessageIds.length) {
         var reactions = await client.from('project_message_reactions').select('message_id,user_id,emoji').in('message_id', projectMessageIds);
@@ -2115,10 +2465,24 @@
       }));
     }
     if (activeProfile.role === 'owner') {
-      var profiles = await client.from('client_profiles').select('id,email,display_name,role,portal_access,created_at');
+      var profiles = await client.from('client_profiles').select('id,email,display_name,role,portal_access,requested_portal_role,created_at');
       if (profiles.error) throw profiles.error;
       relatedData.profiles = profiles.data || [];
-      relatedData.freelancers = relatedData.profiles.filter(function (profile) { return profile.role === 'freelancer'; });
+      var memberships = await client.from('client_profile_portal_memberships').select('profile_id,portal_role');
+      if (memberships.error) throw memberships.error;
+      relatedData.portalMemberships = memberships.data || [];
+      var agreements = await client.from('client_staff_agreements').select('*').order('issued_at', { ascending: false });
+      if (agreements.error) throw agreements.error;
+      relatedData.staffAgreements = agreements.data || [];
+      await loadStaffDocuments();
+      var signedStaffIds = relatedData.staffAgreements.filter(function (agreement) {
+        return agreement.is_current && agreement.status === 'signed';
+      }).map(function (agreement) { return agreement.profile_id; });
+      relatedData.freelancers = relatedData.profiles.filter(function (profile) {
+        return profile.portal_access
+          && portalMembershipRoles(profile.id).indexOf('freelancer') !== -1
+          && signedStaffIds.indexOf(profile.id) !== -1;
+      });
       var setting = await client.from('client_desk_settings').select('automatic_assignment_enabled').eq('setting_key', 'portal').single();
       if (setting.error) throw setting.error;
       relatedData.automaticAssignmentEnabled = setting.data.automatic_assignment_enabled;
@@ -3309,13 +3673,15 @@
     else if (currentPortalPage === 'analytics' && owner) pageContent = renderManagementAnalytics();
     else if (currentPortalPage === 'performance' && freelancer) pageContent = renderStaffAnalytics();
     else if (currentPortalPage === 'settings' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Workspace preferences</p><h2>Settings</h2><p class="client-desk-footnote">Control when the system may assign unclaimed requests automatically.</p></div></div>' + renderAutomaticAssignmentSettings() + renderDashboardCustomization();
-    else if (currentPortalPage === 'documents') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Shared files</p><h2>Documents</h2><p class="client-desk-footnote">Files shared on your projects.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderFiles(project) + '</article>'; }).join('') || '<p class="client-desk-empty">No project documents are available yet.</p>';
+    else if (currentPortalPage === 'documents') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">' + (freelancer ? 'Staff workspace' : owner ? 'People and files' : 'Shared files') + '</p><h2>Documents</h2><p class="client-desk-footnote">' + (freelancer ? 'Your agreement and private onboarding records are separate from client project files.' : owner ? 'Review private Staff documents and project files.' : 'Files shared on your projects.') + '</p></div></div>' +
+      (freelancer ? renderStaffAgreementDocuments() + renderStaffPrivateDocumentsPage() : owner ? renderStaffPrivateDocumentsPage() : '') +
+      (projectCache.length ? projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderFiles(project) + '</article>'; }).join('') : owner || freelancer ? '' : '<p class="client-desk-empty">No project documents are available yet.</p>');
     else if (currentPortalPage === 'messages' && !owner && !freelancer) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Project conversations</p><h2>Messages</h2><p class="client-desk-footnote">Messages are kept with the project they relate to.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderMessages(project) + '</article>'; }).join('') || '<p class="client-desk-empty">Project messages will appear here when available.</p>';
     else if (currentPortalPage === 'billing' && !owner && !freelancer) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Payment clarity</p><h2>Invoices &amp; Payments</h2><p class="client-desk-footnote">Review approved quotes, payment dates, and invoice status.</p></div></div>' + projectCache.map(function (project) { return '<article class="client-desk-card"><h3>' + escapeHtml(project.title) + '</h3>' + renderQuotes(project) + renderInvoices(project) + '</article>'; }).join('') || '<p class="client-desk-empty">Quotes and invoices will appear here.</p>';
-    else if (currentPortalPage === 'profile' && !student) pageContent = renderProfileEditor() + renderDashboardCustomization() + roleGuidance + clientTools;
+    else if (currentPortalPage === 'profile' && !student) pageContent = renderProfileEditor() + renderStaffAgreementHistory() + renderDashboardCustomization() + roleGuidance + clientTools;
     var content = '<div id="clientDeskHome" class="client-desk-workspace"><div class="client-desk-main">' + pageContent + '</div></div>';
     renderShell(content, activeProfile);
-    if (currentPortalPage === 'communication') loadTeamCommunicationAvatars();
+    loadPortalAvatars();
     if (currentPortalPage === 'calendar') {
       updateCalendarTaskAssignees(portalRoot.querySelector('form[data-action="calendar-create-task"]'));
     }
@@ -3489,16 +3855,121 @@
     setStatus('Payment settings saved.', false);
   }
 
-  async function submitFreelancerRole(form) {
+  async function submitPortalMemberships(form) {
     if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
     var data = new FormData(form);
-    var result = await client.rpc('owner_set_freelancer_role', {
+    var result = await client.rpc('owner_set_portal_memberships', {
       p_user_id: data.get('user_id'),
-      p_role: data.get('role')
+      p_portal_roles: data.getAll('portal_role').map(function (role) { return String(role); })
     });
     if (result.error) throw result.error;
     await loadWorkspace();
-    setStatus('Account access saved.', false);
+    setStatus('Approved portal roles saved.', false);
+  }
+
+  function staffAgreementFormData(form) {
+    var formData = new FormData(form);
+    var value = function (key) { return String(formData.get(key) || '').trim(); };
+    return {
+      engagement_type: value('engagement_type'),
+      worker_legal_name: value('worker_legal_name'),
+      job_title: value('job_title'),
+      employer_legal_name: value('employer_legal_name'),
+      employer_registration_number: value('employer_registration_number'),
+      employer_address: value('employer_address'),
+      effective_date: value('effective_date'),
+      work_location: value('work_location'),
+      remuneration_terms: value('remuneration_terms'),
+      pay_frequency: value('pay_frequency'),
+      working_hours: value('working_hours'),
+      notice_period: value('notice_period'),
+      non_solicitation_period: value('non_solicitation_period'),
+      counsel_reviewed: formData.has('counsel_reviewed'),
+      employer_signature_name: value('employer_signature_name'),
+      employer_authority_confirmed: formData.has('employer_authority_confirmed'),
+      confirm_replacement: formData.has('confirm_replacement')
+    };
+  }
+
+  function previewStaffAgreement(form) {
+    if (activeProfile.role !== 'owner' || !form) throw new Error('Management access is required.');
+    var agreementText = buildStaffAgreementText(staffAgreementFormData(form));
+    var preview = form.querySelector('[data-agreement-preview]');
+    var container = form.querySelector('[data-agreement-preview-container]');
+    if (!preview || !container) throw new Error('The agreement preview could not be displayed.');
+    preview.textContent = agreementText;
+    form.dataset.previewText = agreementText;
+    container.open = true;
+    setStatus('Preview generated. Review the full text and obtain legal approval for this exact version before issuing.', false, form);
+  }
+
+  async function submitStaffAgreement(form) {
+    if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+    var profile = (relatedData.profiles || []).find(function (entry) { return entry.id === form.dataset.profile; });
+    if (!profile || !profile.portal_access || portalMembershipRoles(profile.id).indexOf('freelancer') === -1) {
+      throw new Error('The account must have enabled, approved Staff access before an agreement can be issued.');
+    }
+    var data = staffAgreementFormData(form);
+    if (data.effective_date && !calendarDateFromKey(data.effective_date)) throw new Error('Choose a valid agreement effective date.');
+    if (!data.counsel_reviewed) throw new Error('South African legal counsel must review this agreement before issue.');
+    if (!data.employer_authority_confirmed) throw new Error('Confirm your authority to sign for the employer.');
+    if (currentStaffAgreement(profile.id) && !data.confirm_replacement) {
+      throw new Error('Confirm that the current agreement will be replaced and Staff access paused.');
+    }
+    var agreementText = buildStaffAgreementText(data);
+    if (form.dataset.previewText !== agreementText) {
+      throw new Error('Generate and review a fresh agreement preview after the last edit before issuing.');
+    }
+    if (agreementText.length < 3000 || agreementText.length > 50000) {
+      throw new Error('The generated agreement is incomplete or too long. Review the required fields.');
+    }
+    var result = await client.rpc('owner_issue_staff_agreement', {
+      p_profile_id: profile.id,
+      p_agreement_data: data,
+      p_agreement_text: agreementText
+    });
+    if (result.error) throw result.error;
+    await loadWorkspace();
+    setStatus('Agreement issued and signed for the Employer. Staff access remains blocked until the staff member signs.', false);
+  }
+
+  async function signStaffAgreement(form) {
+    if (activeProfile.role !== 'freelancer' || !activeProfile.staffAgreementPending) {
+      throw new Error('There is no Staff agreement awaiting your signature.');
+    }
+    var formData = new FormData(form);
+    var result = await client.rpc('sign_my_staff_agreement', {
+      p_agreement_id: form.dataset.agreement,
+      p_signature_name: String(formData.get('signature_name') || '').trim(),
+      p_accept: formData.has('accept')
+    });
+    if (result.error) throw result.error;
+    await loadWorkspace();
+    subscribeProgressUpdates();
+    setStatus('Agreement signed. Your Staff workspace is now available.', false);
+  }
+
+  async function switchPortal(role) {
+    if (!activeProfile || !activeProfile.portal_access || !['customer', 'freelancer', 'student'].includes(role)) {
+      throw new Error('This portal is not available for your account.');
+    }
+    if (portalMembershipRoles(activeProfile.id).indexOf(role) === -1) {
+      throw new Error('This portal has not been approved for your account.');
+    }
+    var result = await client.rpc('switch_my_portal_role', { p_portal_role: role });
+    if (result.error) throw result.error;
+
+    currentPortalPage = 'dashboard';
+    var url = new URL(window.location.href);
+    url.searchParams.set('portalPage', 'dashboard');
+    window.history.replaceState(
+      Object.assign({}, window.history.state || {}, { clientDeskPage: 'dashboard' }),
+      '',
+      url.pathname + url.search + url.hash
+    );
+    if (activeProfile.role === 'student' && role !== 'student') stopProtocolExplorer();
+    await loadWorkspace();
+    setStatus('Switched to the ' + portalRoleName(role) + '.', false);
   }
 
   async function submitPortalAccess(form) {
@@ -3760,6 +4231,43 @@
     setStatus('The document has been uploaded to this project.', false);
   }
 
+  async function submitStaffPrivateDocument(form) {
+    if (activeProfile.role !== 'freelancer' || !activeProfile.portal_access
+      || portalMembershipRoles(activeProfile.id).indexOf('freelancer') === -1) {
+      throw new Error('Active Staff portal access is required to upload a private document.');
+    }
+    var data = new FormData(form);
+    var file = data.get('file');
+    var category = String(data.get('category') || '');
+    var extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+    if (!file || !file.size) throw new Error('Select a document to upload.');
+    if (!extensions[file.type]) throw new Error('Choose a JPG, PNG, WebP, or PDF document.');
+    if (file.size > 10485760) throw new Error('Choose a document no larger than 10 MB.');
+    if (['bank_account_proof', 'identity_document', 'tax_document', 'other'].indexOf(category) === -1) {
+      throw new Error('Choose a valid Staff document type.');
+    }
+    var path = activeProfile.id + '/' + crypto.randomUUID() + '.' + extensions[file.type];
+    var storage = client.storage.from('staff-private-documents');
+    var uploaded = await storage.upload(path, file, { contentType: file.type, upsert: false });
+    if (uploaded.error) throw uploaded.error;
+    var inserted = await client.from('client_staff_documents').insert({
+      profile_id: activeProfile.id,
+      uploaded_by: activeProfile.id,
+      category: category,
+      storage_path: path,
+      file_name: String(file.name || 'Staff document').split(/[\\/]/).pop().slice(0, 255),
+      content_type: file.type,
+      size_bytes: file.size
+    });
+    if (inserted.error) {
+      var cleanup = await storage.remove([path]);
+      if (cleanup.error) throw new Error(inserted.error.message + ' The temporary upload could not be removed; contact support.');
+      throw inserted.error;
+    }
+    await loadWorkspace();
+    setStatus('Your private Staff document has been uploaded.', false);
+  }
+
   async function submitQuote(form) {
     var data = new FormData(form);
     var cents = Math.round(Number(data.get('total')) * 100);
@@ -3800,7 +4308,9 @@
     if (!target || !client) return;
     var action = target.dataset.action;
     try {
-      if (action === 'course-domain') {
+      if (action === 'preview-staff-agreement') {
+        previewStaffAgreement(target.closest('form[data-action="issue-staff-agreement"]'));
+      } else if (action === 'course-domain') {
         if (activeProfile.role !== 'student') throw new Error('Student access is required.');
         var selectedDomain = target.dataset.courseDomain;
         if (selectedDomain !== 'all' && !networkDomains().some(function (domain) { return domain[0] === selectedDomain; })) {
@@ -4095,6 +4605,8 @@
         serviceCart = [];
         notificationStorageKey = '';
         renderSignIn();
+      } else if (action === 'switch-portal') {
+        await switchPortal(target.dataset.portalRole);
       } else if (action === 'notifications') {
         var panel = portalRoot.querySelector('[data-notification-panel]');
         var open = panel && panel.hidden;
@@ -4694,8 +5206,8 @@
           form.reset();
           var createdRole = String(signupData.get('portal_role') || 'customer');
           setStatus(createdRole === 'student'
-            ? 'Student account created. Portal access will be available after admin approval.'
-            : 'Client account created. Portal access will be available after admin approval.', false, form);
+            ? 'Student portal requested. An Admin must approve the role and enable access before you can enter.'
+            : 'Client portal requested. An Admin must approve the role and enable access before you can enter.', false, form);
         } else {
           form.reset();
           setStatus('Account request received. Check your email to confirm your address, then sign in. An admin must approve portal access.', false, form);
@@ -4713,12 +5225,15 @@
       } else if (action === 'request') await submitRequest(form);
       else if (action === 'message') await submitMessage(form);
       else if (action === 'upload') await submitFile(form);
+      else if (action === 'staff-document') await submitStaffPrivateDocument(form);
       else if (action === 'calendar-create-task') await submitCalendarTask(form);
       else if (action === 'calendar-task-assignment') await submitCalendarTaskAssignment(form);
       else if (action === 'checklist-add') await submitChecklistItem(form);
       else if (action === 'payment-settings') await submitPaymentSettings(form);
-      else if (action === 'freelancer-role') await submitFreelancerRole(form);
+      else if (action === 'portal-memberships') await submitPortalMemberships(form);
       else if (action === 'portal-access') await submitPortalAccess(form);
+      else if (action === 'issue-staff-agreement') await submitStaffAgreement(form);
+      else if (action === 'sign-staff-agreement') await signStaffAgreement(form);
       else if (action === 'profile') await submitProfile(form);
       else if (action === 'team') await submitProjectTeam(form);
       else if (action === 'team-message') await submitTeamMessage(form);
@@ -4914,7 +5429,8 @@
     loadPortalPreferences(activeProfile.id);
     try {
       await loadWorkspace();
-      if (activeProfile && activeProfile.portal_access) subscribeProgressUpdates();
+      if (activeProfile && activeProfile.portal_access && !activeProfile.staffAgreementPending) subscribeProgressUpdates();
+      else unsubscribeProgressUpdates();
     } catch (error) {
       if (activeProfile && activeProfile.portal_access === false) {
         renderPortalAccessPending();

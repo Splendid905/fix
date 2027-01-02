@@ -101,6 +101,7 @@
 .client-desk-app[data-theme="light"] .client-desk-nav-link:hover, .client-desk-app[data-theme="light"] .client-desk-nav-link:focus-visible { background: rgba(var(--desk-accent-rgb), .12); box-shadow: inset 0 0 0 1px rgba(var(--desk-accent-rgb), .5); color: var(--desk-accent-text) !important; }
 .client-desk-nav-link.is-disabled { cursor: not-allowed; opacity: .7; }
 .client-desk-nav-link small { display: block; color: var(--desk-muted); font-size: .62rem; }
+.client-desk-nav-link .client-desk-nav-badge { display: inline-flex; width: fit-content; margin-top: .2rem; padding: .12rem .35rem; border: 1px solid rgba(var(--desk-accent-rgb), .5); color: var(--desk-accent-text); font-size: .58rem; letter-spacing: .03em; }
 .client-desk-top-actions { display: flex; align-items: center; gap: .35rem; }
 .client-desk-toolbar-search { width: min(22rem, 100%); margin: 0 auto 0 0; }
 .client-desk-toolbar-search .search-wrap { width: 100%; }
@@ -131,13 +132,19 @@
 .client-desk-user-menu summary strong { max-width: 9rem; font-size: .78rem; }
 .client-desk-user-menu summary small { color: var(--desk-muted); font-size: .68rem; }
 .client-desk-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--desk-radius); background: var(--desk-accent); color: #0a0a0a; font: 600 .8rem var(--mono); }
-.client-desk-avatar-link { border: 1px solid transparent; text-decoration: none; transition: border-color .2s ease, transform .2s ease; }
+.client-desk-avatar-link { position: relative; overflow: hidden; border: 1px solid transparent; text-decoration: none; transition: border-color .2s ease, transform .2s ease; }
+.client-desk-avatar-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.client-desk-avatar-photo[hidden] { display: none !important; }
+.client-desk-avatar-link [data-portal-avatar-initials] { position: relative; }
 .client-desk-avatar-link:hover, .client-desk-avatar-link:focus-visible { border-color: var(--desk-accent); color: #0a0a0a !important; text-decoration: none; transform: translateY(-1px); }
 .client-desk-menu-chevron { color: var(--desk-muted); }
 .client-desk-user-popover { top: calc(100% + .4rem); right: 0; display: grid; gap: .3rem; width: 14rem; padding: .65rem; }
 .client-desk-user-popover p { margin: .3rem; color: var(--desk-muted); font-size: .75rem; overflow-wrap: anywhere; }
 .client-desk-user-popover button { display: flex; align-items: center; gap: .5rem; min-height: var(--button-height, 2.75rem); padding: var(--button-padding-block, .45rem) var(--button-padding-inline, .9rem); border: 0; background: transparent; color: var(--desk-text); text-align: left; cursor: pointer; }
 .client-desk-user-popover button:hover { background: var(--desk-bg); }
+.client-desk-portal-switcher { display: grid; gap: .15rem; padding: .35rem 0; border-top: 1px solid var(--desk-border); border-bottom: 1px solid var(--desk-border); }
+.client-desk-portal-switcher > p { margin: .25rem .3rem; color: var(--desk-muted); font-size: .68rem; font-weight: 700; text-transform: uppercase; }
+.client-desk-portal-switcher button { font-size: .8rem; }
 .client-desk-search-empty { padding: .8rem 1rem; border: 1px dashed var(--desk-border); border-radius: var(--desk-radius); color: var(--desk-muted); }
 .client-desk-status[data-status="complete"], .client-desk-status[data-status="paid"], .client-desk-status[data-status="accepted"],
 .client-desk-step-state[data-status="done"] { border-color: currentColor; color: var(--desk-success); }
@@ -404,6 +411,11 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 .client-desk-section-head h2 { margin: 0; font-size: 1.4rem; }
 .client-desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
 .client-desk-card { min-width: 0; padding: 1rem; border: 1px solid var(--desk-line); background: var(--desk-panel); }
+.client-desk-staff-agreement { display: grid; gap: .75rem; margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--desk-line); }
+.client-desk-staff-agreement .client-desk-section-head { margin: 0; }
+.client-desk-staff-agreement-editor, .client-desk-staff-agreement-document { padding: .8rem; border: 1px solid var(--desk-line); }
+.client-desk-staff-agreement pre, .client-desk-staff-agreement-document pre, .client-desk-staff-agreement-text { max-height: 55vh; overflow: auto; margin: .75rem 0; padding: 1rem; border: 1px solid var(--desk-line); background: var(--desk-bg); color: var(--desk-text); font: .78rem/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.client-desk-staff-agreement-sign { display: grid; gap: .8rem; }
 .client-desk-performance-records { display: grid; gap: 1.1rem; min-width: 0; }
 .client-desk-card h3 { margin: .25rem 0 .6rem; font-size: 1.1rem; }
 .client-desk-card p { margin: .35rem 0; color: var(--muted); font-size: .92rem; }
@@ -512,10 +524,14 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 .client-desk-account-summary, .client-desk-account-role, .client-desk-account-access { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
 .client-desk-account-summary { grid-template-columns: minmax(0, 1fr); }
 .client-desk-account-role { margin: 0; }
+.client-desk-account-memberships { display: grid; justify-items: start; gap: .5rem; margin: 0; }
+.client-desk-account-memberships fieldset { display: grid; width: min(100%, 30rem); gap: .25rem; margin: 0; padding: .65rem .8rem; border: 1px solid var(--desk-line); border-radius: var(--desk-radius); }
+.client-desk-account-memberships legend { padding: 0 .25rem; }
+.client-desk-account-memberships .client-desk-checkline { margin: 0; }
 .client-desk-account-access { margin: 0; }
 .client-desk-account-role .client-desk-label { display: grid; gap: .3rem; }
 .client-desk-account-access > div { display: grid; }
-.client-desk-account-access .client-desk-form-status { grid-column: 1 / -1; }
+.client-desk-account-access .client-desk-form-status, .client-desk-account-memberships .client-desk-form-status { grid-column: 1 / -1; }
 .client-desk-account-type { color: var(--muted); font-size: .85rem; }
 .client-desk-account-role select { min-height: 2.6rem; padding: .45rem .6rem; border: 1px solid var(--desk-line); border-radius: var(--desk-radius); background: var(--bg); color: var(--fg); font: inherit; }
 .client-desk-profile-form { width: min(100%, 42rem); }

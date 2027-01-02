@@ -44,11 +44,20 @@ Deno.serve(async (request: Request) => {
     const invoice = invoices && invoices[0];
     if (!invoice) return respond(request, { error: 'Invoice not found.' }, 404);
 
-    const profileResponse = await adminRequest('/rest/v1/client_profiles?id=eq.' + encodeURIComponent(String(user.id)) + '&select=role');
+    const profileResponse = await adminRequest('/rest/v1/client_profiles?id=eq.' + encodeURIComponent(String(user.id)) + '&select=role,portal_access');
     const profiles = await readJson(profileResponse);
-    const profileRole = profiles && profiles[0] && profiles[0].role;
-    const isOwner = profileRole === 'owner';
-    if (profileRole !== 'customer' && !isOwner) return respond(request, { error: 'Invoice not found.' }, 404);
+    const profile = profiles && profiles[0];
+    const isOwner = profile && profile.role === 'owner' && profile.portal_access === true;
+    let hasCustomerAccess = Boolean(profile && profile.role === 'customer' && profile.portal_access === true);
+    if (hasCustomerAccess) {
+      const membershipResponse = await adminRequest(
+        '/rest/v1/client_profile_portal_memberships?profile_id=eq.' + encodeURIComponent(String(user.id)) +
+          '&portal_role=eq.customer&select=profile_id'
+      );
+      const memberships = await readJson(membershipResponse);
+      hasCustomerAccess = Array.isArray(memberships) && memberships.length > 0;
+    }
+    if (!hasCustomerAccess && !isOwner) return respond(request, { error: 'Invoice not found.' }, 404);
     if (!isOwner && invoice.projects.customer_id !== user.id) return respond(request, { error: 'Invoice not found.' }, 404);
     if (!['scheduled', 'sent', 'overdue'].includes(invoice.status)) return respond(request, { error: 'This invoice is not payable.' }, 409);
     if (invoice.status === 'scheduled' && new Date(invoice.email_send_at).getTime() > Date.now()) {
