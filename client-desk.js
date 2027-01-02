@@ -5025,10 +5025,10 @@
           '<p id="siteWelcomeDescription" class="site-welcome-description">Practical IT, web, and security for people with ideas.</p>' +
           '<p class="site-welcome-prompt">Choose your look</p>' +
           '<div class="site-welcome-themes" role="group" aria-label="Choose a site theme">' +
-              '<button class="site-welcome-theme" type="button" data-welcome-theme="dark" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-dark" aria-hidden="true"></span><strong>Dark mode</strong></button>' +
-              '<button class="site-welcome-theme" type="button" data-welcome-theme="light" aria-pressed="false"><span class="site-welcome-swatch site-welcome-swatch-light" aria-hidden="true"></span><strong>Light mode</strong></button>' +
+              '<button class="site-welcome-theme" type="button" data-welcome-theme="dark" aria-pressed="false"><strong>Dark mode</strong></button>' +
+              '<button class="site-welcome-theme" type="button" data-welcome-theme="light" aria-pressed="false"><strong>Light mode</strong></button>' +
           '</div>' +
-          '<div class="site-welcome-actions"><a class="site-welcome-action site-welcome-action-primary" href="#/" data-welcome-close-link>Enter the actual website <span aria-hidden="true">→</span></a></div>' +
+          '<div class="site-welcome-actions"><a class="site-welcome-action site-welcome-action-primary" href="#/" data-welcome-close-link>Enter the actual website</a></div>' +
         '</section>' +
       '</div>';
     document.body.appendChild(dialog);
