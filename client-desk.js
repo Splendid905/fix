@@ -4785,20 +4785,23 @@
     var transition = document.createElement('div');
     transition.className = 'site-brand-transition ' + (isEnteringPortal ? 'is-entering' : 'is-leaving');
     transition.innerHTML =
-      '<div class="site-brand-transition-content">' +
-        '<div class="site-brand-transition-logo">' +
-          '<img class="site-brand-transition-mark site-brand-transition-fixer" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
-          '<img class="site-brand-transition-mark site-brand-transition-button site-brand-transition-ctrl" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
-          '<img class="site-brand-transition-mark site-brand-transition-button site-brand-transition-backspace" src="assets/fixerctrl-transition-backspace.png" alt="">' +
-          '<svg class="site-brand-transition-cursor" viewBox="0 0 32 40" aria-hidden="true" focusable="false">' +
-            '<path d="M3 2v27l7-7 5 12 5-2-5-12h10L3 2Z"/>' +
-          '</svg>' +
-        '</div>' +
-        '<div class="site-brand-transition-loading">' +
-          '<span class="site-brand-transition-spinner" aria-hidden="true"></span>' +
-          '<p class="site-brand-transition-status" role="status" aria-live="polite">' +
-            (isEnteringPortal ? 'Loading your portal...' : 'Returning to the main site...') +
-          '</p>' +
+      '<div class="site-brand-transition-card">' +
+        '<div class="site-lobby-brand-bar"><img class="site-lobby-brand-logo" src="assets/fixerctrl-logo.png" alt=""></div>' +
+        '<div class="site-brand-transition-content">' +
+          '<div class="site-brand-transition-logo">' +
+            '<img class="site-brand-transition-mark site-brand-transition-fixer" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
+            '<img class="site-brand-transition-mark site-brand-transition-button site-brand-transition-ctrl" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
+            '<img class="site-brand-transition-mark site-brand-transition-button site-brand-transition-backspace" src="assets/fixerctrl-transition-backspace.png" alt="">' +
+            '<svg class="site-brand-transition-cursor" viewBox="0 0 32 40" aria-hidden="true" focusable="false">' +
+              '<path d="M3 2v27l7-7 5 12 5-2-5-12h10L3 2Z"/>' +
+            '</svg>' +
+          '</div>' +
+          '<div class="site-brand-transition-loading">' +
+            '<span class="site-brand-transition-spinner" aria-hidden="true"></span>' +
+            '<p class="site-brand-transition-status" role="status" aria-live="polite">' +
+              (isEnteringPortal ? 'Loading your portal...' : 'Returning to the main site...') +
+            '</p>' +
+          '</div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(transition);
@@ -5017,9 +5020,9 @@
     dialog.setAttribute('aria-labelledby', 'siteWelcomeTitle');
     dialog.setAttribute('aria-describedby', 'siteWelcomeDescription');
     dialog.innerHTML =
+      '<div class="site-lobby-brand-bar"><img class="site-lobby-brand-logo" src="assets/fixerctrl-logo.png" alt="FixerCtrl"></div>' +
       '<div class="site-welcome-frame">' +
         '<section class="site-welcome-content">' +
-          '<img class="site-welcome-logo" src="assets/fixerctrl-logo.png" alt="FixerCtrl">' +
           '<p class="site-welcome-kicker">A DIGITAL WORKSHOP</p>' +
           '<h2 id="siteWelcomeTitle">Curious what we can fix?</h2>' +
           '<p id="siteWelcomeDescription" class="site-welcome-description">Practical IT, web, and security for people with ideas.</p>' +

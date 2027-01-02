@@ -321,9 +321,12 @@
 .client-desk-loading-spinner { width: 2.5rem; aspect-ratio: 1; border: .22rem solid var(--desk-border); border-top-color: var(--desk-accent); border-radius: 50%; animation: client-desk-loading-spin .8s linear infinite; }
 .client-desk-loading p { margin: 0; font-size: .95rem; }
 @keyframes client-desk-loading-spin { to { transform: rotate(360deg); } }
+.site-lobby-brand-bar { display: flex; align-items: center; min-height: 3.75rem; padding: .55rem 1rem; border-bottom: 1px solid #303030; background: #0A0A0A; }
+.site-lobby-brand-logo { display: block; width: auto; height: clamp(2.5rem, 4vw, 3.5rem); max-width: min(100%, 32rem); object-fit: contain; }
 .site-brand-transition { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg, #0b0b0b); color: var(--fg, #f2f2f2); opacity: 1; pointer-events: none; transition: opacity .42s ease; }
 .site-brand-transition.is-dismissing { opacity: 0; }
-.site-brand-transition-content { display: grid; justify-items: center; gap: 1rem; text-align: center; }
+.site-brand-transition-card { width: min(27rem, calc(100vw - 2rem)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius, 14px); background: var(--surface-strong); box-shadow: var(--shadow); }
+.site-brand-transition-content { display: grid; justify-items: center; gap: 1rem; padding: clamp(1.25rem, 4vw, 2rem); background-color: var(--surface-strong); background-image: radial-gradient(color-mix(in srgb, var(--fg) 5%, transparent) .65px, transparent .8px); background-size: 19px 19px; text-align: center; }
 .site-brand-transition-logo { position: relative; width: min(17.5rem, 42vw); aspect-ratio: 943 / 264; opacity: 0; }
 .site-brand-transition.is-active .site-brand-transition-logo { animation: site-brand-transition-appear .48s ease-out both; }
 .site-brand-transition-mark { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -982,10 +985,7 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 body.site-welcome-fallback-open::after { z-index: 54; background: var(--bg); opacity: 1; mix-blend-mode: normal; }
 .site-welcome-frame { position: relative; z-index: 1; padding: clamp(1.25rem, 4vw, 2rem); }
 .site-welcome-content { display: grid; justify-items: center; gap: .7rem; text-align: center; }
-.site-welcome-logo { display: block; width: min(13rem, 58vw); height: auto; margin: 0 auto .15rem; }
-html[data-theme="light"] .site-welcome-logo { filter: invert(1); }
-.site-welcome-kicker { display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .3rem .6rem; border: 1px solid color-mix(in srgb, var(--link) 38%, transparent); border-radius: var(--radius, 14px); background: color-mix(in srgb, var(--link) 7%, transparent); color: var(--link); font: 600 .68rem var(--mono); letter-spacing: .1em; }
-.site-welcome-kicker::before { display: block; flex: 0 0 auto; width: .45rem; height: .45rem; background: var(--accent); content: ""; }
+.site-welcome-kicker { margin: 0; color: var(--link); font: 600 .68rem var(--mono); letter-spacing: .1em; }
 .site-welcome-content h2 { margin: 0; color: var(--fg); font: 400 clamp(1.55rem, 5vw, 2rem)/1.08 var(--heading); letter-spacing: .02em; text-transform: uppercase; }
 .site-welcome-description { max-width: 34ch; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
 .site-welcome-prompt { margin: .25rem 0 -.3rem; color: var(--muted); font: 500 .7rem var(--mono); letter-spacing: .04em; text-transform: uppercase; }
@@ -1003,7 +1003,6 @@ html[data-theme="light"] .site-welcome-logo { filter: invert(1); }
   .site-welcome-dialog { width: calc(100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); }
   .site-welcome-frame { padding: 1.25rem; }
   .site-welcome-content { gap: .6rem; }
-  .site-welcome-logo { width: min(11rem, 58vw); }
 }
 @media (prefers-reduced-motion: reduce) {
   .site-welcome-dialog *, .site-welcome-dialog *::before, .site-welcome-dialog *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
