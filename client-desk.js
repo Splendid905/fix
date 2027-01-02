@@ -4787,21 +4787,10 @@
     transition.setAttribute('aria-hidden', 'true');
     transition.innerHTML =
       '<div class="site-brand-transition-logo">' +
-        '<img class="site-brand-transition-original" src="assets/fixerctrl-logo%20(1).png" alt="">' +
-        '<span class="site-brand-transition-wordmark-red"></span>' +
-        '<span class="site-brand-transition-key">' +
-          '<span class="site-brand-transition-key-label site-brand-transition-key-ctrl">Ctrl</span>' +
-          '<span class="site-brand-transition-key-label site-brand-transition-key-backspace">Backspace</span>' +
-        '</span>' +
-        '<svg class="site-brand-transition-hand" viewBox="0 0 300 240" aria-hidden="true" focusable="false">' +
-          '<g class="site-brand-transition-hand-art">' +
-            '<path d="M82 92c1-9 9-15 18-13 8 1 13 7 14 15 3-9 12-13 21-10 8 3 12 9 12 17 4-9 14-12 22-8 8 4 11 10 9 19 6-8 16-9 23-3 7 6 8 15 3 23l52 52c13 13 12 29-1 41l-12 10c-12 9-26 5-35-6l-34-43c-7-9-16-14-28-16l-35-5c-11-2-21 1-30 7l-27 18c-11 7-24 2-28-10-4-11 0-22 10-29l26-18c9-6 13-16 10-26-2-6-2-11-1-15Z"/>' +
-            '<g class="site-brand-transition-index-finger">' +
-              '<path d="M17 25c-7-6-5-15 2-20 8-5 17-2 22 6l45 64c6 8 14 13 24 13l9-1c8-1 13 6 9 13l-8 15c-5 9-15 13-25 10-9-2-16-8-22-16L18 41c-4-5-5-11-1-16Z"/>' +
-              '<path class="site-brand-transition-hand-nail" d="M18 22c3-7 10-11 18-10l7 9c-5 7-12 11-20 12l-5-7Z"/>' +
-            '</g>' +
-            '<path class="site-brand-transition-hand-detail" d="M105 91c5-4 12-4 17 0m8-3c6-4 13-3 18 2m4 8c6-4 13-3 18 2m4 10c5-4 11-3 15 1M71 145c13-13 28-19 45-18m-53 34c8-7 14-13 22-19M221 171c9 6 17 14 23 24"/>' +
-          '</g>' +
+        '<img class="site-brand-transition-mark site-brand-transition-ctrl" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
+        '<img class="site-brand-transition-mark site-brand-transition-backspace" src="assets/fixerctrl-transition-backspace.png" alt="">' +
+        '<svg class="site-brand-transition-cursor" viewBox="0 0 32 40" aria-hidden="true" focusable="false">' +
+          '<path d="M3 2v27l7-7 5 12 5-2-5-12h10L3 2Z"/>' +
         '</svg>' +
       '</div>';
     document.body.appendChild(transition);
