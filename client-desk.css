@@ -330,7 +330,7 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 .site-brand-transition-fixer { clip-path: inset(0 44% 0 0); }
 .site-brand-transition-button { will-change: opacity, transform; }
 .site-brand-transition-ctrl { clip-path: inset(0 0 0 58.3%); opacity: 1; }
-.site-brand-transition-backspace { clip-path: inset(0 0 0 45.5%); opacity: 0; }
+.site-brand-transition-backspace { left: 12.64%; right: auto; clip-path: inset(0 0 0 45.5%); opacity: 0; }
 .site-brand-transition.is-active.is-entering .site-brand-transition-ctrl { animation: site-brand-transition-ctrl-button 3.5s ease both; }
 .site-brand-transition.is-active.is-entering .site-brand-transition-backspace { animation: site-brand-transition-backspace-button 3.5s ease both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-ctrl { animation: site-brand-transition-ctrl-button 3.5s ease reverse both; }
