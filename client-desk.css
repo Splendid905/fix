@@ -402,6 +402,7 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 .client-desk-section-head h2 { margin: 0; font-size: 1.4rem; }
 .client-desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
 .client-desk-card { min-width: 0; padding: 1rem; border: 1px solid var(--desk-line); background: var(--desk-panel); }
+.client-desk-performance-records { display: grid; gap: 1.1rem; min-width: 0; }
 .client-desk-card h3 { margin: .25rem 0 .6rem; font-size: 1.1rem; }
 .client-desk-card p { margin: .35rem 0; color: var(--muted); font-size: .92rem; }
 .client-desk-card-meta { display: flex; align-items: center; justify-content: space-between; gap: .6rem; color: var(--muted); font: .72rem var(--mono); text-transform: uppercase; }
