@@ -6,7 +6,7 @@
 <title>FixerCtrl | IT Support, Web &amp; Security</title>
 <meta name="description" content="Practical IT support, web development and security-focused help for individuals and small businesses in South Africa.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-qR5PYo830dnfk9OXd7pFp/3tf+EZZdUlFJp/NWpU9q4=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-uZPIRY8Itu2Ol+CJEWCGnx3uNosUUXvCkipM1HMaUaI=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Permanent+Marker&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
@@ -139,6 +139,7 @@
   .comment-button svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .comment-button:hover { color: var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+  .hero-copy .actions { align-items: center; }
   .post-actions-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .65rem; }
   .post-actions-row .actions { margin-top: 0; flex: 0 0 auto; justify-content: flex-start; }
   .post-actions-row .engagement-bar { width: auto; margin-top: 0; padding-top: 0; justify-content: flex-end; gap: .4rem; flex: 0 1 auto; }
@@ -180,7 +181,7 @@
   .hero-figure { position: absolute; inset: 0; min-height: 0; padding: 0; overflow: hidden; }
   .hero-banner-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; filter: saturate(1.1) contrast(1.15) brightness(0.9); opacity: 0; transition: opacity .55s ease; }
   .hero-banner-art.is-active { opacity: 1; }
-  .hero-carousel-controls { position: absolute; z-index: 4; right: var(--gutter); bottom: 1rem; display: flex; align-items: center; gap: .45rem; padding: .35rem; border: 1px solid rgba(242, 242, 242, .24); border-radius: var(--radius); background: rgba(10, 10, 10, .8); }
+  .hero-carousel-controls { display: flex; align-items: center; gap: .45rem; width: fit-content; flex: 0 0 auto; padding: .35rem; border: 1px solid rgba(242, 242, 242, .24); border-radius: var(--radius); background: rgba(10, 10, 10, .8); }
   .hero-carousel-btn, .hero-carousel-dot { display: inline-grid; place-items: center; width: var(--button-height); height: var(--button-height); padding: 0; border: 1px solid transparent; background: transparent; color: var(--fg); cursor: pointer; }
   .hero-carousel-btn, .hero-carousel-dot { border-radius: var(--radius); }
   .hero-carousel-btn:hover, .hero-carousel-dot:hover, .hero-carousel-dot[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
@@ -199,11 +200,9 @@
   .social-icon { width: 3.25rem; height: 3.25rem; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(10, 10, 10, 0.55); color: var(--fg); text-decoration: none; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
   .social-icon svg { width: 1.4rem; height: 1.4rem; fill: currentColor; }
   .social-icon:hover { border-color: var(--accent); background: rgba(29, 155, 240, 0.12); color: var(--accent); transform: translateY(-2px); text-decoration: none; }
-  @media (max-width: 760px) {
-    .hero-carousel-controls { right: auto; left: .75rem; bottom: .75rem; }
-  }
   @media (max-width: 540px) {
     .hero-carousel-controls { gap: .1rem; padding: .2rem; }
+    .hero-copy .actions .hero-carousel-controls { justify-self: center; }
     .hero-carousel-dot { width: 1.75rem; }
     .hero-copy .actions { display: grid; grid-template-columns: 1fr; justify-items: center; }
     .hero-copy .actions .btn { text-align: center; }
@@ -379,7 +378,6 @@
       min-height: 12rem;
       background: linear-gradient(90deg, rgba(10,10,10,.78) 0%, rgba(10,10,10,.62) 100%);
     }
-    .hero.page-banner .hero-copy { padding-bottom: 4.5rem; }
   }
   .now { margin: 0; }
   .now > div { display: grid; grid-template-columns: 10rem 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
@@ -1103,20 +1101,29 @@
     return '<img class="editorial-art" src="assets/fixerctrl-kasi-banner.jpg" alt="' + artwork + '">';
   }
 
-  function fixerBannerArt() {
-    var banners = [
+  function fixerBannerItems() {
+    return [
       ['assets/fixerctrl-kasi-banner.jpg', 'Cybersecurity and data protection in a South African neighborhood at night'],
       ['assets/outside.jpg', 'A hooded professional working on a laptop outside at night'],
       ['assets/uthukela.jpg', 'A cybersecurity workspace with a hooded professional at a desktop computer'],
       ['assets/image.png', 'A hooded professional using a laptop beside a brick wall']
     ];
+  }
+
+  function fixerBannerArt() {
+    var banners = fixerBannerItems();
     return '<div class="hero-carousel" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="Featured artwork">' +
       '<div class="hero-figure">' +
       banners.map(function (banner, index) {
         return '<img class="hero-banner-art' + (index === 0 ? ' is-active' : '') + '" src="' + banner[0] + '" alt="' + banner[1] + '"' + (index === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + ' aria-hidden="' + (index !== 0) + '">';
       }).join('') +
       '</div>' +
-      '<div class="hero-carousel-controls">' +
+      '</div>';
+  }
+
+  function fixerBannerControls() {
+    var banners = fixerBannerItems();
+    return '<div class="hero-carousel-controls" role="group" aria-label="Slideshow navigation">' +
         '<button class="hero-carousel-btn" type="button" data-hero-previous aria-label="Previous banner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
         '<div class="hero-carousel-dots" role="group" aria-label="Choose a banner">' +
           banners.map(function (banner, index) {
@@ -1125,23 +1132,25 @@
         '</div>' +
         '<button class="hero-carousel-btn" type="button" data-hero-toggle aria-label="Pause banner rotation" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>' +
         '<button class="hero-carousel-btn" type="button" data-hero-next aria-label="Next banner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>' +
-      '</div>' +
-    '</div>';
+      '</div>';
   }
 
   function initHeroCarousel() {
     var carousel = $('[data-hero-carousel]', main);
     if (!carousel) return;
 
+    var hero = carousel.parentNode;
+    var controls = $('.hero-carousel-controls', hero);
+    if (!controls) return;
     var slides = $$('.hero-banner-art', carousel);
-    var dots = $$('.hero-carousel-dot', carousel);
+    var dots = $$('.hero-carousel-dot', controls);
     var activeIndex = 0;
     var timer = 0;
     var touchStartX = null;
     var userPaused = false;
     var isHovered = false;
     var hasFocus = false;
-    var toggleButton = $('[data-hero-toggle]', carousel);
+    var toggleButton = $('[data-hero-toggle]', controls);
 
     function showSlide(index) {
       activeIndex = (index + slides.length) % slides.length;
@@ -1166,11 +1175,11 @@
       timer = window.setInterval(function () { showSlide(activeIndex + 1); }, 6500);
     }
 
-    $('[data-hero-previous]', carousel).addEventListener('click', function () {
+    $('[data-hero-previous]', controls).addEventListener('click', function () {
       showSlide(activeIndex - 1);
       startRotation();
     });
-    $('[data-hero-next]', carousel).addEventListener('click', function () {
+    $('[data-hero-next]', controls).addEventListener('click', function () {
       showSlide(activeIndex + 1);
       startRotation();
     });
@@ -1189,11 +1198,11 @@
         : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
       if (userPaused) stopRotation(); else startRotation();
     });
-    carousel.addEventListener('mouseenter', function () { isHovered = true; stopRotation(); });
-    carousel.addEventListener('mouseleave', function () { isHovered = false; startRotation(); });
-    carousel.addEventListener('focusin', function () { hasFocus = true; stopRotation(); });
-    carousel.addEventListener('focusout', function (event) {
-      if (!carousel.contains(event.relatedTarget)) {
+    hero.addEventListener('mouseenter', function () { isHovered = true; stopRotation(); });
+    hero.addEventListener('mouseleave', function () { isHovered = false; startRotation(); });
+    hero.addEventListener('focusin', function () { hasFocus = true; stopRotation(); });
+    hero.addEventListener('focusout', function (event) {
+      if (!hero.contains(event.relatedTarget)) {
         hasFocus = false;
         startRotation();
       }
@@ -1510,7 +1519,7 @@
           '<div class="hero-copy page-banner-copy">' +
             '<h1>Practical IT support. Secure web solutions.</h1>' +
             '<p class="lead">Friendly IT support, web solutions, and practical security for individuals and small businesses.</p>' +
-            '<div class="actions"><a class="btn" href="#/freelancer">Browse services</a><a class="btn ghost" href="#/projects">View projects</a></div>' +
+            '<div class="actions"><a class="btn" href="#/freelancer">Browse services</a><a class="btn ghost" href="#/projects">View projects</a>' + fixerBannerControls() + '</div>' +
           '</div>' +
         '</section>' +
 
