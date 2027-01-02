@@ -4787,8 +4787,9 @@
     transition.setAttribute('aria-hidden', 'true');
     transition.innerHTML =
       '<div class="site-brand-transition-logo">' +
-        '<img class="site-brand-transition-mark site-brand-transition-ctrl" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
-        '<img class="site-brand-transition-mark site-brand-transition-backspace" src="assets/fixerctrl-transition-backspace.png" alt="">' +
+        '<img class="site-brand-transition-mark site-brand-transition-fixer" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
+        '<img class="site-brand-transition-mark site-brand-transition-button site-brand-transition-ctrl" src="assets/fixerctrl-transition-ctrl.png" alt="">' +
+        '<img class="site-brand-transition-mark site-brand-transition-button site-brand-transition-backspace" src="assets/fixerctrl-transition-backspace.png" alt="">' +
         '<svg class="site-brand-transition-cursor" viewBox="0 0 32 40" aria-hidden="true" focusable="false">' +
           '<path d="M3 2v27l7-7 5 12 5-2-5-12h10L3 2Z"/>' +
         '</svg>' +
