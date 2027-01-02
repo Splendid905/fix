@@ -140,6 +140,7 @@
   .comment-button:hover { color: var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
   .hero-copy .actions { align-items: center; }
+  .hero-copy .actions .hero-carousel-controls { margin-left: auto; }
   .post-actions-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .65rem; }
   .post-actions-row .actions { margin-top: 0; flex: 0 0 auto; justify-content: flex-start; }
   .post-actions-row .engagement-bar { width: auto; margin-top: 0; padding-top: 0; justify-content: flex-end; gap: .4rem; flex: 0 1 auto; }
@@ -202,7 +203,7 @@
   .social-icon:hover { border-color: var(--accent); background: rgba(29, 155, 240, 0.12); color: var(--accent); transform: translateY(-2px); text-decoration: none; }
   @media (max-width: 540px) {
     .hero-carousel-controls { gap: .1rem; padding: .2rem; }
-    .hero-copy .actions .hero-carousel-controls { justify-self: center; }
+    .hero-copy .actions .hero-carousel-controls { justify-self: center; margin-left: 0; }
     .hero-carousel-dot { width: 1.75rem; }
     .hero-copy .actions { display: grid; grid-template-columns: 1fr; justify-items: center; }
     .hero-copy .actions .btn { text-align: center; }
