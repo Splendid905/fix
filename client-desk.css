@@ -487,9 +487,11 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 .client-desk-query-help { color: var(--desk-muted); font-size: .78rem; }
 .client-desk-query-group .field { display: grid; align-content: start; gap: .35rem; }
 .client-desk-query-group input, .client-desk-query-details textarea { width: 100%; min-height: 2.8rem; padding: .6rem .7rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: var(--field); color: var(--desk-text); font: inherit; }
-.client-desk-currency-input { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
-.client-desk-currency-input > span { display: grid; place-items: center; padding-inline: .75rem; border: 1px solid var(--desk-border); border-right: 0; border-radius: var(--desk-radius) 0 0 var(--desk-radius); background: color-mix(in srgb, var(--desk-accent) 9%, var(--desk-surface)); color: var(--desk-accent-text); font: 600 .78rem var(--mono); }
-.client-desk-currency-input input { min-width: 0; border-radius: 0 var(--desk-radius) var(--desk-radius) 0; }
+.client-desk-currency-input { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; min-height: 2.8rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); background: var(--field); }
+.client-desk-currency-input:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+.client-desk-currency-input > span { display: grid; place-items: center; padding-inline: .75rem; border-right: 1px solid var(--desk-border); border-radius: var(--desk-radius) 0 0 var(--desk-radius); background: color-mix(in srgb, var(--desk-accent) 9%, var(--desk-surface)); color: var(--desk-accent-text); font: 600 .78rem var(--mono); }
+.client-desk-currency-input input { min-width: 0; border: 0; border-radius: 0 var(--desk-radius) var(--desk-radius) 0; background: transparent; }
+.client-desk-currency-input input:focus-visible { outline: 0; }
 .client-desk-query-details { display: grid; gap: .35rem; }
 .client-desk-query-details .client-desk-query-help { margin: 0; }
 .client-desk-query-details textarea { min-height: 8rem; resize: vertical; }
