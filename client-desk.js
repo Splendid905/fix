@@ -2183,7 +2183,18 @@
   }
 
   function renderPaymentDisputeForm() {
-    return '<section class="client-desk-card"><h3>Raise a Payment Query</h3><p class="client-desk-footnote">Record the payment period, reference, amount in question, and details. This logs a query for management; it does not calculate or change pay.</p><form class="client-desk-message-form" data-action="payment-dispute"><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="dispute-period-start">Period start</label><input id="dispute-period-start" name="period_start" type="date" required></div><div class="field"><label class="client-desk-label" for="dispute-period-end">Period end</label><input id="dispute-period-end" name="period_end" type="date" required></div><div class="field"><label class="client-desk-label" for="dispute-reference">Payment reference (optional)</label><input id="dispute-reference" name="payment_reference" maxlength="120"></div><div class="field"><label class="client-desk-label" for="dispute-amount">Amount in question (ZAR, optional)</label><input id="dispute-amount" name="amount" type="number" min="0.01" step="0.01"></div></div><label class="client-desk-label" for="dispute-details">What should management review?</label><textarea id="dispute-details" name="issue_details" maxlength="3000" required></textarea><button class="btn" type="submit">Submit Payment Query</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></section>';
+    return '<section class="client-desk-payment-query">' +
+      '<div class="client-desk-payment-query-heading"><p class="client-desk-kicker">Payment support</p><h4>Raise a Payment Query</h4><p>Tell management what needs checking. Your query creates a review record; it does not calculate or change pay.</p></div>' +
+      '<form class="client-desk-message-form client-desk-payment-query-form" data-action="payment-dispute">' +
+      '<fieldset class="client-desk-query-group"><legend>Period covered</legend><p class="client-desk-query-help">Choose the first and last day this query relates to.</p><div class="client-desk-field-grid">' +
+      '<div class="field"><label class="client-desk-label" for="dispute-period-start">Start date</label><input id="dispute-period-start" name="period_start" type="date" data-payment-period-start required></div>' +
+      '<div class="field"><label class="client-desk-label" for="dispute-period-end">End date</label><input id="dispute-period-end" name="period_end" type="date" data-payment-period-end required></div></div></fieldset>' +
+      '<fieldset class="client-desk-query-group"><legend>Payment details <span>Optional</span></legend><div class="client-desk-field-grid">' +
+      '<div class="field"><label class="client-desk-label" for="dispute-reference">Payment reference</label><input id="dispute-reference" name="payment_reference" maxlength="120" placeholder="e.g. invoice or transfer reference"><small class="client-desk-query-help">Add a reference if you have one.</small></div>' +
+      '<div class="field"><label class="client-desk-label" for="dispute-amount">Amount in question</label><div class="client-desk-currency-input"><span aria-hidden="true">ZAR</span><input id="dispute-amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" aria-describedby="dispute-amount-help"></div><small class="client-desk-query-help" id="dispute-amount-help">Enter rand and cents, if known.</small></div></div></fieldset>' +
+      '<div class="client-desk-query-details"><label class="client-desk-label" for="dispute-details">What should management review?</label><p class="client-desk-query-help">A short explanation helps us look into the right issue.</p><textarea id="dispute-details" name="issue_details" maxlength="3000" rows="5" placeholder="Describe what seems incorrect or what you need clarified." required></textarea></div>' +
+      '<div class="client-desk-query-submit"><span>For management review only.</span><button class="btn" type="submit">Send payment query</button></div>' +
+      '<p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></section>';
   }
 
   function renderPaymentDisputes(owner) {
@@ -4753,6 +4764,17 @@
   }
 
   async function handleChange(event) {
+    var paymentPeriodControl = event.target.closest('[data-payment-period-start], [data-payment-period-end]');
+    if (paymentPeriodControl) {
+      var paymentPeriodForm = paymentPeriodControl.closest('form');
+      var periodStartInput = paymentPeriodForm && paymentPeriodForm.querySelector('[data-payment-period-start]');
+      var periodEndInput = paymentPeriodForm && paymentPeriodForm.querySelector('[data-payment-period-end]');
+      if (periodStartInput && periodEndInput) {
+        periodEndInput.min = periodStartInput.value;
+        periodStartInput.max = periodEndInput.value;
+      }
+      return;
+    }
     var calendarTaskStage = event.target.closest('[data-calendar-task-stage]');
     if (calendarTaskStage) {
       updateCalendarTaskAssignees(calendarTaskStage.closest('form'));
