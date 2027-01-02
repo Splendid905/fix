@@ -185,11 +185,13 @@
   .hero-carousel-controls { display: flex; align-items: center; gap: .45rem; width: fit-content; flex: 0 0 auto; padding: .35rem; border: 1px solid rgba(242, 242, 242, .24); border-radius: var(--radius); background: rgba(10, 10, 10, .8); }
   .hero-carousel-btn, .hero-carousel-dot { display: inline-grid; place-items: center; width: var(--button-height); height: var(--button-height); padding: 0; border: 1px solid transparent; background: transparent; color: var(--fg); cursor: pointer; }
   .hero-carousel-btn, .hero-carousel-dot { border-radius: var(--radius); }
-  .hero-carousel-btn:hover, .hero-carousel-dot:hover, .hero-carousel-dot[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
+  .hero-carousel-btn:hover { border-color: var(--accent); color: var(--accent); }
   .hero-carousel-btn svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hero-carousel-dots { display: flex; gap: .25rem; }
   .hero-carousel-dot { width: 2rem; height: var(--button-height); }
-  .hero-carousel-dot::before { content: ""; width: .45rem; height: .45rem; border: 1px solid currentColor; border-radius: 50%; background: currentColor; }
+  .hero-carousel-dot::before { display: block; width: .5rem; height: .5rem; border: 1px solid currentColor; border-radius: 50%; background: transparent; content: ""; transition: background-color .18s ease, border-color .18s ease; }
+  .hero-carousel-dot:hover, .hero-carousel-dot[aria-current="true"] { color: var(--accent); }
+  .hero-carousel-dot[aria-current="true"]::before { border-color: currentColor; background: currentColor; }
   .hero-copy {
     z-index: 3;
     animation: hero-copy-arrive .65s .12s ease-out both;
@@ -642,11 +644,6 @@
   html[data-theme="light"] .site-header .main-nav { background: #141414; border-bottom-color: #303030; }
   html[data-theme="light"] .site-header .main-nav a { color: #F2F2F2; }
   html[data-theme="light"] .site-header .icon-btn { border-color: #303030; background: #141414; color: #F2F2F2; }
-  html[data-theme="light"] .hero-carousel-controls { border-color: color-mix(in srgb, #0969DA 42%, var(--line)); background: color-mix(in srgb, #0969DA 8%, var(--surface)); box-shadow: 0 2px 8px rgba(9, 105, 218, .12); }
-  html[data-theme="light"] .hero-carousel-btn,
-  html[data-theme="light"] .hero-carousel-dot { border-color: rgba(9, 105, 218, .2); background-color: rgba(9, 105, 218, .05); color: #064CA8; }
-  html[data-theme="light"] .hero-carousel-dot[aria-current="true"] { border-color: #0969DA; background-color: rgba(9, 105, 218, .14); color: #064CA8; }
-  html[data-theme="light"] .hero-carousel-dot[aria-current="true"]::before { border-color: #0969DA; background: #0969DA; }
   html[data-theme="light"] .page-banner { border-color: var(--line); background: var(--surface); }
   html[data-theme="light"] .page-banner-copy {
     --fg: #F2F2F2;
@@ -759,11 +756,7 @@
   html[data-theme="light"] .share-option:hover,
   html[data-theme="light"] .share-option:focus-visible,
   html[data-theme="light"] .share-dialog-close:hover,
-  html[data-theme="light"] .share-dialog-close:focus-visible,
-  html[data-theme="light"] .hero-carousel-btn:hover,
-  html[data-theme="light"] .hero-carousel-btn:focus-visible,
-  html[data-theme="light"] .hero-carousel-dot:hover,
-  html[data-theme="light"] .hero-carousel-dot:focus-visible {
+  html[data-theme="light"] .share-dialog-close:focus-visible {
     border-color: #0969DA;
     background-color: rgba(9,105,218,.08);
     box-shadow: 0 2px 6px rgba(20,18,14,.12);
@@ -773,9 +766,7 @@
   html[data-theme="light"] .chip[aria-pressed="true"]:focus-visible { background-color: var(--fg); color: var(--bg); }
   html[data-theme="light"] .chip:active,
   html[data-theme="light"] .share-option:active,
-  html[data-theme="light"] .share-dialog-close:active,
-  html[data-theme="light"] .hero-carousel-btn:active,
-  html[data-theme="light"] .hero-carousel-dot:active { background-color: rgba(9,105,218,.16); }
+  html[data-theme="light"] .share-dialog-close:active { background-color: rgba(9,105,218,.16); }
   html[data-theme="light"] .chip[aria-pressed="true"]:active { background-color: var(--fg); color: var(--bg); }
   html[data-theme="light"] .social-icon:focus-visible { border-color: #0969DA; box-shadow: 0 0 0 2px rgba(9,105,218,.2); }
   html[data-theme="light"] .social-icon:active { transform: translateY(0); }
