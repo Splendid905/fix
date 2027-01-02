@@ -126,11 +126,13 @@
 .client-desk-notification-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .55rem; border-top: 1px solid var(--desk-border); }
 .client-desk-user-menu summary { display: flex; align-items: center; gap: .55rem; max-width: 13rem; min-height: 2.8rem; padding: .2rem .4rem; border-radius: var(--desk-radius); cursor: pointer; list-style: none; }
 .client-desk-user-menu summary::-webkit-details-marker { display: none; }
-.client-desk-user-menu summary > span:nth-child(2) { display: grid; min-width: 0; }
+.client-desk-user-menu summary > span:first-child { display: grid; min-width: 0; }
 .client-desk-user-menu summary strong, .client-desk-user-menu summary small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .client-desk-user-menu summary strong { max-width: 9rem; font-size: .78rem; }
 .client-desk-user-menu summary small { color: var(--desk-muted); font-size: .68rem; }
 .client-desk-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--desk-radius); background: var(--desk-accent); color: #0a0a0a; font: 600 .8rem var(--mono); }
+.client-desk-avatar-link { border: 1px solid transparent; text-decoration: none; transition: border-color .2s ease, transform .2s ease; }
+.client-desk-avatar-link:hover, .client-desk-avatar-link:focus-visible { border-color: var(--desk-accent); color: #0a0a0a !important; text-decoration: none; transform: translateY(-1px); }
 .client-desk-menu-chevron { color: var(--desk-muted); }
 .client-desk-user-popover { top: calc(100% + .4rem); right: 0; display: grid; gap: .3rem; width: 14rem; padding: .65rem; }
 .client-desk-user-popover p { margin: .3rem; color: var(--desk-muted); font-size: .75rem; overflow-wrap: anywhere; }
@@ -621,8 +623,9 @@ html[data-theme="light"] .site-brand-transition-mark { filter: invert(1); }
 }
 @media (max-width: 420px) {
   .client-desk-top-actions { gap: 0; }
-  .client-desk-user-menu summary { padding: 0; }
-  .client-desk-user-menu summary > span:nth-child(2), .client-desk-menu-chevron { display: none; }
+  .client-desk-user-menu summary { padding: .2rem; }
+  .client-desk-user-menu summary > span:first-child { display: none; }
+  .client-desk-menu-chevron { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--desk-border); border-radius: var(--desk-radius); }
   .client-desk-notification-wrap .client-desk-popover { right: -3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
