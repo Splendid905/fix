@@ -321,7 +321,7 @@
 .client-desk-loading-spinner { width: 2.5rem; aspect-ratio: 1; border: .22rem solid var(--desk-border); border-top-color: var(--desk-accent); border-radius: 50%; animation: client-desk-loading-spin .8s linear infinite; }
 .client-desk-loading p { margin: 0; font-size: .95rem; }
 @keyframes client-desk-loading-spin { to { transform: rotate(360deg); } }
-.site-lobby-brand-bar { display: flex; align-items: center; min-height: 3.75rem; padding: .55rem 1rem; border-bottom: 1px solid #303030; background: #0A0A0A; }
+.site-lobby-brand-bar { display: flex; align-items: center; justify-content: center; min-height: 3.75rem; padding: .55rem 1rem; border-bottom: 1px solid #303030; background: #0A0A0A; }
 .site-lobby-brand-logo { display: block; width: auto; height: clamp(2.5rem, 4vw, 3.5rem); max-width: min(100%, 32rem); object-fit: contain; }
 .site-brand-transition { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg, #0b0b0b); color: var(--fg, #f2f2f2); opacity: 1; pointer-events: none; transition: opacity .42s ease; }
 .site-brand-transition.is-dismissing { opacity: 0; }
