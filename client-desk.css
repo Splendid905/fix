@@ -323,7 +323,7 @@
 @keyframes client-desk-loading-spin { to { transform: rotate(360deg); } }
 .site-brand-transition { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg, #0b0b0b); color: var(--fg, #f2f2f2); opacity: 1; pointer-events: none; transition: opacity .42s ease; }
 .site-brand-transition.is-dismissing { opacity: 0; }
-.site-brand-transition-logo { position: relative; width: min(35rem, 84vw); aspect-ratio: 943 / 264; opacity: 0; }
+.site-brand-transition-logo { position: relative; width: min(35rem, 84vw); aspect-ratio: 943 / 264; transform: translate(-2.5%, -20%); opacity: 0; }
 .site-brand-transition.is-active .site-brand-transition-logo { animation: site-brand-transition-appear .48s ease-out both; }
 .site-brand-transition-original, .site-brand-transition-wordmark-red { position: absolute; inset: 0; width: 100%; height: 100%; }
 .site-brand-transition-original { display: block; object-fit: contain; }
@@ -347,7 +347,7 @@ html[data-theme="light"] .site-brand-transition-original { filter: brightness(0)
 .site-brand-transition.is-active.is-entering .site-brand-transition-key-backspace { animation: site-brand-transition-backspace-label 3.5s ease 1 both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-key-ctrl { animation: site-brand-transition-ctrl-label 3.5s ease 1 reverse both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-key-backspace { animation: site-brand-transition-backspace-label 3.5s ease 1 reverse both; }
-.site-brand-transition-hand { position: absolute; z-index: 3; top: 49%; left: 73%; width: 48%; height: auto; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); opacity: 0; transform: translate(22%, 32%); transform-origin: 12% 10%; }
+.site-brand-transition-hand { position: absolute; z-index: 3; top: 49%; left: 73%; width: 32%; height: auto; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); opacity: 0; transform: translate(22%, 32%); transform-origin: 12% 10%; }
 .site-brand-transition-hand-art { fill: #f7f7f7; stroke: #171717; }
 .site-brand-transition-hand path { stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .site-brand-transition-hand .site-brand-transition-hand-detail { fill: none; stroke-width: 1.8; }
@@ -359,6 +359,7 @@ html[data-theme="light"] .site-brand-transition-hand .site-brand-transition-hand
 .site-brand-transition.is-active.is-leaving .site-brand-transition-hand { animation: site-brand-transition-hand 3.5s cubic-bezier(.42, 0, .18, 1) 1 reverse both; }
 .site-brand-transition.is-active.is-entering .site-brand-transition-index-finger { animation: site-brand-transition-finger-press 3.5s cubic-bezier(.42, 0, .18, 1) 1 both; }
 .site-brand-transition.is-active.is-leaving .site-brand-transition-index-finger { animation: site-brand-transition-finger-press 3.5s cubic-bezier(.42, 0, .18, 1) 1 reverse both; }
+.site-brand-transition.is-static .site-brand-transition-logo { opacity: 1; }
 @keyframes site-brand-transition-appear { to { opacity: 1; } }
 @keyframes site-brand-transition-color { 0%, 55% { opacity: 0; } 76%, 100% { opacity: 1; } }
 @keyframes site-brand-transition-key {
@@ -384,7 +385,6 @@ html[data-theme="light"] .site-brand-transition-hand .site-brand-transition-hand
   68%, 100% { transform: rotate(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site-brand-transition { display: none !important; }
   .client-desk-loading-spinner { animation: none; }
 }
 .client-desk-head { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--desk-line); }

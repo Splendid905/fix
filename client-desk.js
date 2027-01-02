@@ -4760,7 +4760,6 @@
 
   var activeBrandTransition = null;
   var brandTransitionTimer = null;
-  var brandTransitionFallbackTimer = null;
 
   function isBrandPortalLocation() {
     if (onClientPortalRoute()) return true;
@@ -4770,9 +4769,7 @@
 
   function clearBrandTransitionTimers() {
     if (brandTransitionTimer !== null) window.clearTimeout(brandTransitionTimer);
-    if (brandTransitionFallbackTimer !== null) window.clearTimeout(brandTransitionFallbackTimer);
     brandTransitionTimer = null;
-    brandTransitionFallbackTimer = null;
   }
 
   function removeBrandTransition(transition) {
@@ -4783,7 +4780,7 @@
 
   function showBrandTransition(isEnteringPortal) {
     if (activeBrandTransition) removeBrandTransition(activeBrandTransition);
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     var transition = document.createElement('div');
     transition.className = 'site-brand-transition ' + (isEnteringPortal ? 'is-entering' : 'is-leaving');
@@ -4810,19 +4807,18 @@
     document.body.appendChild(transition);
     activeBrandTransition = transition;
 
-    var logo = transition.querySelector('.site-brand-transition-original');
-    var started = false;
-    function failOpen() {
-      if (started || activeBrandTransition !== transition) return;
-      removeBrandTransition(transition);
+    if (reduceMotion) {
+      transition.classList.add('is-static');
+      brandTransitionTimer = window.setTimeout(function () {
+        removeBrandTransition(transition);
+      }, 900);
+      return;
     }
+
+    var started = false;
     function begin() {
       if (started || activeBrandTransition !== transition) return;
       started = true;
-      if (brandTransitionFallbackTimer !== null) {
-        window.clearTimeout(brandTransitionFallbackTimer);
-        brandTransitionFallbackTimer = null;
-      }
       window.requestAnimationFrame(function () {
         if (activeBrandTransition !== transition) return;
         transition.classList.add('is-active');
@@ -4835,18 +4831,22 @@
         }, 3500);
       });
     }
-    logo.addEventListener('load', begin, { once: true });
-    logo.addEventListener('error', failOpen, { once: true });
-    brandTransitionFallbackTimer = window.setTimeout(failOpen, 1200);
-    if (logo.complete && logo.naturalWidth) begin();
+    begin();
   }
 
   function initializeBrandTransitions() {
     var wasInPortal = isBrandPortalLocation();
+    document.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var link = event.target.closest && event.target.closest('a[href]');
+      if (!link || !/^#\/client-desk(?:[/?]|$)/.test(link.getAttribute('href')) || wasInPortal) return;
+      showBrandTransition(true);
+    }, true);
     window.addEventListener('hashchange', function () {
       var isInPortal = isBrandPortalLocation();
       if (isInPortal === wasInPortal) return;
       wasInPortal = isInPortal;
+      if (activeBrandTransition && activeBrandTransition.classList.contains(isInPortal ? 'is-entering' : 'is-leaving')) return;
       showBrandTransition(isInPortal);
     });
   }
