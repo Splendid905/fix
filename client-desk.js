@@ -424,7 +424,45 @@
 
   function calendarDateFromKey(key) {
     var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-    return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+    if (!match) return null;
+    var date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return calendarDateKey(date) === key ? date : null;
+  }
+
+  function renderCalendarTaskCreator() {
+    if (activeProfile.role !== 'owner') return '';
+    var stages = relatedData.stages || [];
+    var stageOptions = stages.map(function (stage) {
+      var project = projectCache.find(function (item) { return item.id === stage.project_id; });
+      return '<option value="' + escapeHtml(stage.id) + '">' + escapeHtml((project ? project.title : 'Project') + ' / ' + stage.title) + '</option>';
+    }).join('');
+    var date = calendarSelectedDay || calendarDateKey(new Date());
+    return '<details class="client-desk-calendar-create"><summary>Add a project task</summary>' +
+      (stageOptions
+        ? '<form class="client-desk-calendar-create-form" data-action="calendar-create-task"><p class="client-desk-footnote">These internal tasks are visible to management and the assigned staff member. Clients continue to see project milestones and status.</p><div class="client-desk-field-grid"><div class="field"><label class="client-desk-label" for="calendarTaskStage">Project and workflow stage</label><select id="calendarTaskStage" name="stage_id" data-calendar-task-stage required>' + stageOptions + '</select></div><div class="field"><label class="client-desk-label" for="calendarTaskAssignee">Assign to staff member</label><select id="calendarTaskAssignee" name="owner_id" data-calendar-task-assignee><option value="">Unassigned</option></select></div><div class="field"><label class="client-desk-label" for="calendarTaskDue">Due date</label><input id="calendarTaskDue" name="due_date" type="date" value="' + escapeHtml(date) + '" required></div></div><label class="client-desk-label" for="calendarTaskTitle">Task title</label><input id="calendarTaskTitle" name="title" maxlength="240" required><label class="client-desk-label" for="calendarTaskDescription">Task details</label><textarea id="calendarTaskDescription" name="description" maxlength="2000" rows="3" placeholder="Describe the expected result, handoff, and anything the remote teammate needs to know." required></textarea><button class="btn" type="submit">Add task to calendar</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form>'
+        : '<p class="client-desk-footnote">No project workflow stages are available yet. Create or refresh a project workflow before adding tasks.</p>') +
+      '</details>';
+  }
+
+  function updateCalendarTaskAssignees(form) {
+    if (!form) return;
+    var stageSelect = form.querySelector('[data-calendar-task-stage]');
+    var assigneeSelect = form.querySelector('[data-calendar-task-assignee]');
+    var stage = stageSelect && (relatedData.stages || []).find(function (item) { return item.id === stageSelect.value; });
+    if (!assigneeSelect) return;
+    var previousAssignee = assigneeSelect.value;
+    var projectTeamIds = stage
+      ? (relatedData.teamAssignments || []).filter(function (assignment) {
+        return assignment.project_id === stage.project_id;
+      }).map(function (assignment) { return assignment.user_id; })
+      : [];
+    var assignees = (relatedData.freelancers || []).filter(function (profile) {
+      return profile.portal_access && projectTeamIds.indexOf(profile.id) !== -1;
+    });
+    assigneeSelect.innerHTML = '<option value="">Unassigned</option>' + assignees.map(function (profile) {
+      return '<option value="' + escapeHtml(profile.id) + '">' + escapeHtml(profile.display_name || profile.email) + '</option>';
+    }).join('');
+    if (assignees.some(function (profile) { return profile.id === previousAssignee; })) assigneeSelect.value = previousAssignee;
   }
 
   function calendarTaskRecords() {
@@ -434,7 +472,8 @@
     return (relatedData.steps || []).filter(function (step) {
       return Boolean(step.due_at) && (activeProfile.role === 'owner' || step.owner_id === activeProfile.id);
     }).map(function (step) {
-      var dueDate = String(step.due_at).slice(0, 10);
+      var dueAt = new Date(step.due_at);
+      var dueDate = Number.isNaN(dueAt.getTime()) ? '' : calendarDateKey(dueAt);
       var project = projectCache.find(function (item) { return item.id === step.project_id; });
       var owner = step.owner_id === activeProfile.id ? 'You'
         : step.owner_display_name || (peopleById[step.owner_id] && (peopleById[step.owner_id].display_name || peopleById[step.owner_id].email))
@@ -459,6 +498,23 @@
     return searchable.indexOf(query) !== -1;
   }
 
+  function renderCalendarTaskAssignment(record) {
+    if (activeProfile.role !== 'owner' || !record.step.is_internal) return '';
+    var projectTeamIds = (relatedData.teamAssignments || []).filter(function (assignment) {
+      return assignment.project_id === record.step.project_id;
+    }).map(function (assignment) { return assignment.user_id; });
+    var assignees = (relatedData.freelancers || []).filter(function (profile) {
+      return profile.portal_access && projectTeamIds.indexOf(profile.id) !== -1;
+    });
+    var options = '<option value="">Unassigned</option>' + assignees.map(function (profile) {
+      return '<option value="' + escapeHtml(profile.id) + '"' + (profile.id === record.step.owner_id ? ' selected' : '') + '>' + escapeHtml(profile.display_name || profile.email) + '</option>';
+    }).join('');
+    if (record.step.owner_id && !assignees.some(function (profile) { return profile.id === record.step.owner_id; })) {
+      options = '<option value="__reassignment_required__" selected>Reassignment needed · ' + escapeHtml(record.step.owner_display_name || 'former assignee') + '</option>' + options;
+    }
+    return '<details class="client-desk-calendar-task-edit"><summary>Change assignment or due date</summary><form data-action="calendar-task-assignment" data-step="' + escapeHtml(record.step.id) + '"><label class="client-desk-label" for="calendar-assignee-' + escapeHtml(record.step.id) + '">Assigned staff</label><select id="calendar-assignee-' + escapeHtml(record.step.id) + '" name="owner_id">' + options + '</select><label class="client-desk-label" for="calendar-due-' + escapeHtml(record.step.id) + '">Due date</label><input id="calendar-due-' + escapeHtml(record.step.id) + '" name="due_date" type="date" value="' + escapeHtml(record.dueDate) + '" required><button class="btn ghost" type="submit">Save changes</button><p class="client-desk-form-status" data-portal-status aria-live="polite"></p></form></details>';
+  }
+
   function renderCalendarTask(record) {
     var step = record.step;
     var project = record.project;
@@ -474,7 +530,10 @@
         return '<option value="' + entry[0] + '"' + (entry[0] === step.status ? ' selected' : '') + '>' + escapeHtml(entry[1]) + '</option>';
       }).join('') + '</select></label>'
       : '';
-    return '<article class="client-desk-calendar-task' + (overdue ? ' is-overdue' : '') + '"><div class="client-desk-calendar-task-heading"><span class="client-desk-status" data-status="' + escapeHtml(step.status) + '">' + escapeHtml(stepStatusLabel(step.status)) + '</span><time datetime="' + escapeHtml(step.due_at) + '">' + (overdue ? 'Overdue · ' : 'Due · ') + escapeHtml(dateLabel(step.due_at)) + '</time></div><h4>' + escapeHtml(step.title) + '</h4><p><strong>Project:</strong> ' + escapeHtml(projectName) + (project && project.reference ? ' · ' + escapeHtml(project.reference) : '') + '</p><p><strong>Assigned:</strong> ' + escapeHtml(record.owner) + '</p>' + (project && project.next_action ? '<p><strong>Next project action:</strong> ' + escapeHtml(project.next_action) + '</p>' : '') + (step.description ? '<p>' + escapeHtml(step.description) + '</p>' : '') + '<div class="client-desk-calendar-task-actions"><a class="btn ghost" href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '" data-open-project="' + escapeHtml(step.project_id) + '" data-open-section="deliverables" data-open-step="' + escapeHtml(step.id) + '">Open task details</a>' + statusControl + '</div></article>';
+    var taskLink = step.is_internal
+      ? '<a class="btn ghost" href="#portal-tasks" data-portal-page="tasks">Open task queue</a>'
+      : '<a class="btn ghost" href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '" data-open-project="' + escapeHtml(step.project_id) + '" data-open-section="deliverables" data-open-step="' + escapeHtml(step.id) + '">Open task details</a>';
+    return '<article class="client-desk-calendar-task' + (overdue ? ' is-overdue' : '') + '"><div class="client-desk-calendar-task-heading"><span class="client-desk-status" data-status="' + escapeHtml(step.status) + '">' + escapeHtml(stepStatusLabel(step.status)) + '</span>' + (step.is_internal ? '<span class="client-desk-calendar-task-type">Internal team task</span>' : '') + '<time datetime="' + escapeHtml(step.due_at) + '">' + (overdue ? 'Overdue · ' : 'Due · ') + escapeHtml(dateLabel(step.due_at)) + '</time></div><h4>' + escapeHtml(step.title) + '</h4><p><strong>Project:</strong> ' + escapeHtml(projectName) + (project && project.reference ? ' · ' + escapeHtml(project.reference) : '') + '</p><p><strong>Assigned:</strong> ' + escapeHtml(record.owner) + '</p>' + (project && project.next_action ? '<p><strong>Next project action:</strong> ' + escapeHtml(project.next_action) + '</p>' : '') + (step.description ? '<p>' + escapeHtml(step.description) + '</p>' : '') + '<div class="client-desk-calendar-task-actions">' + taskLink + statusControl + '</div>' + renderCalendarTaskAssignment(record) + '</article>';
   }
 
   function renderCalendar() {
@@ -507,6 +566,9 @@
       var due = visibleRecords.filter(function (record) { return record.dueDate === key; });
       var openDueCount = due.filter(function (record) { return record.step.status !== 'done'; }).length;
       var cells = due.slice(0, 2).map(function (record) {
+        if (record.step.is_internal) {
+          return '<span class="client-desk-calendar-task-chip is-internal" title="' + escapeHtml(record.step.title) + '">' + escapeHtml(record.step.title) + '</span>';
+        }
         var projectPage = activeProfile.role === 'freelancer' ? 'tasks' : 'projects';
         return '<a href="#portal-' + projectPage + '" data-portal-page="' + projectPage + '" data-open-project="' + escapeHtml(record.step.project_id) + '" data-open-section="deliverables" data-open-step="' + escapeHtml(record.step.id) + '" title="' + escapeHtml(record.step.title) + '">' + escapeHtml(record.step.title) + '</a>';
       }).join('');
@@ -519,7 +581,13 @@
       ? '<section class="client-desk-calendar-search-results" aria-live="polite"><div class="client-desk-section-head"><h3>Search results</h3><span>' + visibleRecords.length + ' matching task' + (visibleRecords.length === 1 ? '' : 's') + '</span></div>' + (visibleRecords.length ? '<div class="client-desk-calendar-task-list">' + visibleRecords.slice(0, 30).map(renderCalendarTask).join('') + '</div>' + (visibleRecords.length > 30 ? '<p class="client-desk-footnote">Showing the first 30 matches. Refine your search to narrow the results.</p>' : '') : '<p class="client-desk-empty">No scheduled tasks match that search.</p>') + '</section>'
       : '';
     var monthLabel = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric' }).format(calendarMonth);
-    return '<section class="client-desk-calendar"><div class="client-desk-calendar-summary" aria-label="Task workload"><div><span>Overdue</span><strong>' + overdueCount + '</strong></div><div><span>Due today</span><strong>' + todayCount + '</strong></div><div><span>Next 7 days</span><strong>' + weekCount + '</strong></div><div><span>This month</span><strong>' + monthRecords.length + '</strong></div></div><div class="client-desk-calendar-heading"><button class="btn ghost" type="button" data-action="calendar-prev" aria-label="Previous month">‹</button><h2>' + escapeHtml(monthLabel) + '</h2><button class="btn ghost" type="button" data-action="calendar-next" aria-label="Next month">›</button><button class="btn ghost" type="button" data-action="calendar-today">Today</button></div><div class="client-desk-calendar-grid" role="grid" aria-label="Due dates for ' + escapeHtml(monthLabel) + '">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (name) { return '<div class="client-desk-calendar-weekday" role="columnheader">' + name + '</div>'; }).join('') + days.join('') + '</div><p class="client-desk-footnote">' + (activeProfile.role === 'owner' ? 'Scheduled project steps across the team.' : 'Your assigned steps with due dates.') + ' Choose a date to review its full workflow and update task status.</p><section class="client-desk-calendar-agenda" aria-live="polite"><div class="client-desk-section-head"><div><p class="client-desk-kicker">Daily workflow</p><h3>' + (selectedDate ? escapeHtml(new Intl.DateTimeFormat('en-ZA', { dateStyle: 'full' }).format(selectedDate)) : 'Selected day') + '</h3></div><span>' + selectedTasks.length + ' task' + (selectedTasks.length === 1 ? '' : 's') + '</span></div>' + (selectedTasks.length ? '<div class="client-desk-calendar-task-list">' + selectedTasks.map(renderCalendarTask).join('') + '</div>' : '<p class="client-desk-empty">No scheduled tasks for this day' + (query ? ' matching your search' : '') + '.</p>') + '</section>' + searchMarkup + '</section>';
+    return '<section class="client-desk-calendar">' + renderCalendarTaskCreator() +
+      '<div class="client-desk-calendar-summary" aria-label="Task workload"><div><span>Overdue</span><strong>' + overdueCount + '</strong></div><div><span>Due today</span><strong>' + todayCount + '</strong></div><div><span>Next 7 days</span><strong>' + weekCount + '</strong></div><div><span>This month</span><strong>' + monthRecords.length + '</strong></div></div>' +
+      '<div class="client-desk-calendar-heading"><button class="btn ghost" type="button" data-action="calendar-prev" aria-label="Previous month">‹</button><h2>' + escapeHtml(monthLabel) + '</h2><button class="btn ghost" type="button" data-action="calendar-next" aria-label="Next month">›</button><button class="btn ghost" type="button" data-action="calendar-today">Today</button></div>' +
+      '<div class="client-desk-calendar-grid" role="grid" aria-label="Due dates for ' + escapeHtml(monthLabel) + '">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (name) { return '<div class="client-desk-calendar-weekday" role="columnheader">' + name + '</div>'; }).join('') + days.join('') + '</div>' +
+      '<p class="client-desk-footnote">' + (activeProfile.role === 'owner' ? 'Scheduled project tasks across the team.' : 'Your assigned project tasks.') + ' Choose a date to review work and update task status.</p>' +
+      '<section class="client-desk-calendar-agenda" aria-live="polite"><div class="client-desk-section-head"><div><p class="client-desk-kicker">Daily workflow</p><h3>' + (selectedDate ? escapeHtml(new Intl.DateTimeFormat('en-ZA', { dateStyle: 'full' }).format(selectedDate)) : 'Selected day') + '</h3></div><span>' + selectedTasks.length + ' task' + (selectedTasks.length === 1 ? '' : 's') + '</span></div>' +
+      (selectedTasks.length ? '<div class="client-desk-calendar-task-list">' + selectedTasks.map(renderCalendarTask).join('') + '</div>' : '<p class="client-desk-empty">No scheduled tasks for this day' + (query ? ' matching your search' : '') + '.</p>') + '</section>' + searchMarkup + '</section>';
   }
 
   function renderMobileNavigation(navigation) {
@@ -533,6 +601,23 @@
 
   function notificationEvents() {
     var events = (relatedData.events || []).slice();
+    if (activeProfile && (activeProfile.role === 'owner' || activeProfile.role === 'freelancer')) {
+      var todayKey = calendarDateKey(new Date());
+      calendarTaskRecords().forEach(function (record) {
+        if (record.step.status === 'done' || record.dueDate > todayKey) return;
+        var overdue = record.dueDate < todayKey;
+        events.push({
+          id: 'task-reminder:' + record.step.id + ':' + record.dueDate,
+          event_kind: 'task_reminder',
+          project_id: record.step.project_id,
+          task_id: record.step.id,
+          due_date: record.dueDate,
+          title: overdue ? 'Task overdue' : 'Task due today',
+          description: record.step.title,
+          created_at: new Date().toISOString()
+        });
+      });
+    }
     (relatedData.teamMentions || []).forEach(function (mention) {
       events.push({
         id: mention.id,
@@ -588,7 +673,7 @@
       : activeProfile.role === 'freelancer' ? 'Recent team activity'
         : 'Recent activity';
     var updates = notificationEvents().filter(function (event) {
-      return event.event_kind !== 'team_mention';
+      return event.event_kind !== 'team_mention' && event.event_kind !== 'task_reminder';
     }).slice(0, 6);
     var items = updates.map(function (event) {
       var announcement = event.event_kind === 'announcement';
@@ -749,6 +834,8 @@
         var eventId = notificationId(event);
         var link = event.event_kind === 'announcement'
           ? '<a href="' + escapeHtml(event.href) + '"' + (event.href.indexOf('https://') === 0 ? ' target="_blank" rel="noopener noreferrer"' : '') + '><strong>' + escapeHtml(event.title) + '</strong><span>' + escapeHtml(event.description || '') + '</span><small>' + escapeHtml(event.link_label || 'View update') + ' / ' + escapeHtml(dateLabel(event.created_at)) + '</small></a>'
+          : event.event_kind === 'task_reminder'
+          ? '<a href="#portal-calendar" data-portal-page="calendar" data-calendar-date="' + escapeHtml(event.due_date) + '"><strong>' + escapeHtml(event.title) + '</strong><span>' + escapeHtml(project ? project.title : 'Project') + ' / ' + escapeHtml(event.description || '') + '</span><small>Due ' + escapeHtml(dateLabel(event.due_date)) + '</small></a>'
           : event.event_kind === 'team_mention'
           ? '<a href="#portal-communication" data-portal-page="communication" data-open-team-message="' + escapeHtml(event.message_id) + '" data-mention-id="' + escapeHtml(event.id) + '"><strong>' + escapeHtml(event.title) + '</strong><span>' + escapeHtml(event.description || 'Open the group conversation') + '</span><small>' + escapeHtml(dateLabel(event.created_at)) + '</small></a>'
           : '<a href="#portal-' + (activeProfile.role === 'freelancer' ? 'tasks' : 'projects') + '" data-portal-page="' + (activeProfile.role === 'freelancer' ? 'tasks' : 'projects') + '" data-open-project="' + escapeHtml(event.project_id) + '" data-open-section="deliverables"><strong>' + escapeHtml(activeProfile.role === 'customer' ? clientEventTitle(event) : event.title) + '</strong><span>' + escapeHtml(project ? project.title : 'Project update') + (activeProfile.role === 'customer' || !event.description ? '' : ' / ' + escapeHtml(event.description)) + '</span><small>' + escapeHtml(dateLabel(event.created_at)) + '</small></a>';
@@ -1126,7 +1213,7 @@
   }
 
   function stageSteps(stageId) {
-    return (relatedData.steps || []).filter(function (row) { return row.stage_id === stageId; });
+    return (relatedData.steps || []).filter(function (row) { return row.stage_id === stageId && !row.is_internal; });
   }
 
   function stepStatusLabel(status) {
@@ -1169,7 +1256,7 @@
   }
 
   function projectOverview(project) {
-    var allSteps = (relatedData.steps || []).filter(function (step) { return step.project_id === project.id; });
+    var allSteps = (relatedData.steps || []).filter(function (step) { return step.project_id === project.id && !step.is_internal; });
     var stages = projectStages(project.id);
     allSteps.sort(function (left, right) {
       var leftStage = stages.findIndex(function (stage) { return stage.id === left.stage_id; });
@@ -1264,7 +1351,7 @@
         transitionMessage = '<p class="client-desk-stage-transition" role="status">' + escapeHtml(completedName + ' complete. ' + (followingName ? followingName + ' has started.' : 'Your project stages are complete.')) + '</p>';
       }
     }
-    var reviewStep = (relatedData.steps || []).find(function (step) { return step.project_id === project.id && step.status === 'in_review'; });
+    var reviewStep = (relatedData.steps || []).find(function (step) { return step.project_id === project.id && !step.is_internal && step.status === 'in_review'; });
     var checklistItem = projectChecklist(project.id).find(function (item) { return item.owner_kind === 'customer' && !item.is_internal && !item.completed_at; });
     var pendingQuote = projectQuotes(project.id).find(function (quote) { return quote.status === 'sent'; });
     var pendingInvoice = projectInvoices(project.id).find(function (invoice) { return invoice.status === 'sent' || invoice.status === 'overdue'; });
@@ -1309,7 +1396,7 @@
     var nextAction = nextStatus
       ? '<button class="btn" type="button" data-action="step-advance" data-step="' + escapeHtml(step.id) + '" data-status="' + nextStatus + '">Move to Next Step</button>'
       : '<p class="client-desk-footnote">' + (step.status === 'in_review' ? 'This task is awaiting review.' : 'This task has been approved.') + '</p>';
-    return '<article class="client-desk-staff-task"><div class="client-desk-staff-task-head"><div><h3>' + escapeHtml(step.title) + '</h3><p>' + escapeHtml(project ? project.title : 'Project') + (step.due_at ? ' · Due ' + escapeHtml(dateLabel(step.due_at)) : '') + '</p></div></div>' + tracker + nextAction + '<details class="client-desk-more-options"><summary>Details</summary><p class="client-desk-footnote">Current status: ' + escapeHtml(stepStatusLabel(step.status)) + (step.owner_display_name ? ' · Assigned to ' + escapeHtml(step.owner_display_name) : '') + '</p>' + (step.review_feedback ? '<p>' + escapeHtml(step.review_feedback) + '</p>' : '') + '</details></article>';
+    return '<article class="client-desk-staff-task"><div class="client-desk-staff-task-head"><div><h3>' + escapeHtml(step.title) + (step.is_internal ? ' <span class="client-desk-calendar-task-type">Internal team task</span>' : '') + '</h3><p>' + escapeHtml(project ? project.title : 'Project') + (step.due_at ? ' · Due ' + escapeHtml(dateLabel(step.due_at)) : '') + '</p></div></div>' + tracker + nextAction + '<details class="client-desk-more-options"><summary>Details</summary><p class="client-desk-footnote">Current status: ' + escapeHtml(stepStatusLabel(step.status)) + (step.owner_display_name ? ' · Assigned to ' + escapeHtml(step.owner_display_name) : '') + '</p>' + (step.description ? '<p>' + escapeHtml(step.description) + '</p>' : '') + (step.review_feedback ? '<p>' + escapeHtml(step.review_feedback) + '</p>' : '') + '</details></article>';
   }
 
   function filteredPipelineProjects() {
@@ -1504,12 +1591,14 @@
         : dueTone.indexOf('is-due-today') !== -1 ? 'Due today · ' + dateLabel(step.due_at) : dateLabel(step.due_at);
       var projectLabel = project ? project.title : 'Project unavailable';
       var projectLinks = project
-        ? '<div class="client-desk-work-item-actions"><a class="btn ghost" href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="steps">Manage task</a><a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="messages">Open project messages</a></div>'
+        ? '<div class="client-desk-work-item-actions">' + (step.is_internal
+          ? '<a class="btn ghost" href="#portal-calendar" data-portal-page="calendar"' + (step.due_at ? ' data-calendar-date="' + escapeHtml(calendarDateKey(new Date(step.due_at))) + '"' : '') + '>Open on calendar</a>'
+          : '<a class="btn ghost" href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="steps">Manage task</a>') + '<a href="#portal-projects" data-portal-page="projects" data-open-project="' + escapeHtml(project.id) + '" data-open-section="messages">Open project messages</a></div>'
         : '';
       var statusControl = '<label class="client-desk-queue-status-control"><span class="client-desk-label">Update status</span><select id="queue-status-' + escapeHtml(step.id) + '" data-action="step-status" data-step="' + escapeHtml(step.id) + '" data-current-status="' + escapeHtml(step.status) + '">' + stepStatuses.map(function (entry) {
         return '<option value="' + entry[0] + '"' + (entry[0] === step.status ? ' selected' : '') + '>' + escapeHtml(entry[1]) + '</option>';
       }).join('') + '</select></label>';
-      return '<article class="client-desk-work-item' + dueTone + '" data-status="' + escapeHtml(step.status) + '"><div class="client-desk-work-item-heading"><div><h3>' + escapeHtml(step.title) + '</h3><p>' + escapeHtml(projectLabel) + (project && project.reference ? ' · ' + escapeHtml(project.reference) : '') + '</p></div><span class="client-desk-status" data-status="' + escapeHtml(step.status) + '">' + escapeHtml(stepStatusLabel(step.status)) + '</span></div><div class="client-desk-work-item-meta"><span><strong>Assigned:</strong> ' + escapeHtml(taskQueueAssignee(step)) + '</span><span class="client-desk-task-due' + dueTone + '"><strong>Due:</strong> ' + escapeHtml(dueLabel) + '</span>' + (project && project.next_action ? '<span><strong>Project next step:</strong> ' + escapeHtml(project.next_action) + '</span>' : '') + '</div><div class="client-desk-work-item-footer">' + statusControl + projectLinks + '</div></article>';
+      return '<article class="client-desk-work-item' + dueTone + '" data-status="' + escapeHtml(step.status) + '"><div class="client-desk-work-item-heading"><div><h3>' + escapeHtml(step.title) + (step.is_internal ? ' <span class="client-desk-calendar-task-type">Internal team task</span>' : '') + '</h3><p>' + escapeHtml(projectLabel) + (project && project.reference ? ' · ' + escapeHtml(project.reference) : '') + '</p></div><span class="client-desk-status" data-status="' + escapeHtml(step.status) + '">' + escapeHtml(stepStatusLabel(step.status)) + '</span></div><div class="client-desk-work-item-meta"><span><strong>Assigned:</strong> ' + escapeHtml(taskQueueAssignee(step)) + '</span><span class="client-desk-task-due' + dueTone + '"><strong>Due:</strong> ' + escapeHtml(dueLabel) + '</span>' + (project && project.next_action ? '<span><strong>Project next step:</strong> ' + escapeHtml(project.next_action) + '</span>' : '') + '</div>' + (step.description ? '<p class="client-desk-work-item-description">' + escapeHtml(step.description) + '</p>' : '') + '<div class="client-desk-work-item-footer">' + statusControl + projectLinks + '</div></article>';
     }).join('');
     if (!content) content = '<div class="client-desk-empty"><h3>No tasks match these filters</h3><p>Try another status, team member, due date, or search term.</p></div>';
     var range = matches.length ? (start + 1) + '-' + Math.min(start + portalListPageSize, matches.length) : '0';
@@ -3198,7 +3287,7 @@
     else if (currentPortalPage === 'projects' || currentPortalPage === 'tasks') pageContent = projectPageContent;
     else if (currentPortalPage === 'services' && activeProfile.role === 'customer') pageContent = renderServiceStore();
     else if (currentPortalPage === 'communication') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Staff workspace</p><h2>Team Communication</h2><p class="client-desk-footnote">Coordinate work in the group channel or continue a private conversation with a colleague.</p></div></div>' + renderTeamCommunication();
-    else if (currentPortalPage === 'calendar') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Delivery schedule</p><h2>Calendar</h2><p class="client-desk-footnote">Find upcoming work, track deadlines, and open a day to review or update its tasks.</p></div></div><div id="clientDeskCalendarHost">' + renderCalendar() + '</div>';
+    else if (currentPortalPage === 'calendar') pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Delivery schedule</p><h2>Calendar</h2><p class="client-desk-footnote">Find upcoming work, track deadlines, and open a day to review or update its tasks.</p></div></div><p class="client-desk-form-status" data-portal-status aria-live="polite"></p><div id="clientDeskCalendarHost">' + renderCalendar() + '</div>';
     else if (currentPortalPage === 'team' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">People and access</p><h2>Team Management</h2><p class="client-desk-footnote">Manage staff portal access and assign people to project teams.</p></div></div>' + renderFreelancerAccounts() + '<p><a href="#portal-communication" data-portal-page="communication">Open Team Communication</a></p>';
     else if (currentPortalPage === 'announcements' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Public updates</p><h2>Announcements</h2><p class="client-desk-footnote">Welcome visitors, share releases, or schedule a useful update.</p></div></div>' + renderAnnouncementManager();
     else if (currentPortalPage === 'clients' && owner) pageContent = '<div class="client-desk-page-heading"><div><p class="client-desk-kicker">Client relationships</p><h2>Clients</h2><p class="client-desk-footnote">Find a client and open their project workspace.</p></div></div>' + ((relatedData.profiles || []).filter(function (profile) { return profile.role === 'customer'; }).map(function (profile) {
@@ -3216,6 +3305,9 @@
     var content = '<div id="clientDeskHome" class="client-desk-workspace"><div class="client-desk-main">' + pageContent + '</div></div>';
     renderShell(content, activeProfile);
     if (currentPortalPage === 'communication') loadTeamCommunicationAvatars();
+    if (currentPortalPage === 'calendar') {
+      updateCalendarTaskAssignees(portalRoot.querySelector('form[data-action="calendar-create-task"]'));
+    }
     if (currentPortalPage === 'profile') {
       loadProfilePhoto(
         activeProfile.profile_photo_path,
@@ -4289,6 +4381,14 @@
         page: 1
       };
     }
+    if (link.dataset.calendarDate && currentPortalPage === 'calendar') {
+      var requestedCalendarDate = calendarDateFromKey(link.dataset.calendarDate);
+      if (requestedCalendarDate) {
+        calendarSelectedDay = link.dataset.calendarDate;
+        calendarMonth = new Date(requestedCalendarDate.getFullYear(), requestedCalendarDate.getMonth(), 1);
+        calendarQuery = '';
+      }
+    }
     pendingProjectOpen = link.dataset.openProject || '';
     pendingProjectSection = link.dataset.openSection || '';
     pendingProjectStep = link.dataset.openStep || '';
@@ -4421,6 +4521,7 @@
       calendarQuery = input.value;
       var calendarHost = portalRoot.querySelector('#clientDeskCalendarHost');
       if (calendarHost) calendarHost.innerHTML = renderCalendar();
+      updateCalendarTaskAssignees(portalRoot.querySelector('form[data-action="calendar-create-task"]'));
       return;
     }
     if (currentPortalPage === 'projects') {
@@ -4505,6 +4606,52 @@
     });
   }
 
+  async function submitCalendarTask(form) {
+    if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+    var data = new FormData(form);
+    var stage = (relatedData.stages || []).find(function (item) { return item.id === data.get('stage_id'); });
+    var dueDate = String(data.get('due_date') || '');
+    if (!stage) throw new Error('Choose a workflow stage for this task.');
+    if (!calendarDateFromKey(dueDate)) throw new Error('Choose a valid task due date.');
+    var result = await client.rpc('owner_create_project_step', {
+      p_project_id: stage.project_id,
+      p_stage_id: stage.id,
+      p_title: String(data.get('title') || '').trim(),
+      p_description: String(data.get('description') || '').trim(),
+      p_owner_id: data.get('owner_id') || null,
+      p_due_at: new Date(dueDate + 'T23:59:00').toISOString()
+    });
+    if (result.error) throw result.error;
+    calendarSelectedDay = dueDate;
+    var selectedDate = calendarDateFromKey(dueDate);
+    calendarMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+    await loadWorkspace();
+    setStatus('Internal task added to the project calendar.', false);
+  }
+
+  async function submitCalendarTaskAssignment(form) {
+    if (activeProfile.role !== 'owner') throw new Error('Management access is required.');
+    var step = (relatedData.steps || []).find(function (item) { return item.id === form.dataset.step && item.is_internal; });
+    var data = new FormData(form);
+    var dueDate = String(data.get('due_date') || '');
+    if (!step) throw new Error('This internal task is no longer available. Refresh and try again.');
+    if (!calendarDateFromKey(dueDate)) throw new Error('Choose a valid task due date.');
+    if (data.get('owner_id') === '__reassignment_required__') {
+      throw new Error('Choose an active project team member or Unassigned before saving.');
+    }
+    var result = await client.rpc('owner_assign_project_step', {
+      p_step_id: step.id,
+      p_owner_id: data.get('owner_id') || null,
+      p_due_at: new Date(dueDate + 'T23:59:00').toISOString()
+    });
+    if (result.error) throw result.error;
+    calendarSelectedDay = dueDate;
+    var selectedDate = calendarDateFromKey(dueDate);
+    calendarMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+    await loadWorkspace();
+    setStatus('Task assignment and due date saved.', false);
+  }
+
   async function handleSubmit(event) {
     var form = event.target.closest('form[data-action]');
     if (!form) return;
@@ -4555,6 +4702,8 @@
       } else if (action === 'request') await submitRequest(form);
       else if (action === 'message') await submitMessage(form);
       else if (action === 'upload') await submitFile(form);
+      else if (action === 'calendar-create-task') await submitCalendarTask(form);
+      else if (action === 'calendar-task-assignment') await submitCalendarTaskAssignment(form);
       else if (action === 'checklist-add') await submitChecklistItem(form);
       else if (action === 'payment-settings') await submitPaymentSettings(form);
       else if (action === 'freelancer-role') await submitFreelancerRole(form);
@@ -4604,6 +4753,11 @@
   }
 
   async function handleChange(event) {
+    var calendarTaskStage = event.target.closest('[data-calendar-task-stage]');
+    if (calendarTaskStage) {
+      updateCalendarTaskAssignees(calendarTaskStage.closest('form'));
+      return;
+    }
     var profilePhotoInput = event.target.closest('[data-profile-photo-input]');
     if (profilePhotoInput) {
       var photoForm = profilePhotoInput.closest('form[data-action="profile"]');
